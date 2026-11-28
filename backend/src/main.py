@@ -7,9 +7,13 @@ from src.api.v1.auth_router import router as auth_router
 from src.api.v1.cooperativas_router import router as cooperativas_router
 from src.api.v1.localidades_router import router as localidades_router
 from src.api.v1.notificaciones_router import router as notificaciones_router
+from src.api.v1.parametros_router import router as parametros_router
+from src.api.v1.precios_cooperativa_router import router as precios_cooperativa_router
+from src.api.v1.precios_generales_router import router as precios_generales_router
 from src.api.v1.profile_router import router as profile_router
 from src.api.v1.rutas_cooperativa_router import router as rutas_cooperativa_router
 from src.api.v1.rutas_generales_router import router as rutas_generales_router, shared_router as rutas_shared_router
+from src.api.v1.tarifas_cooperativa_router import router as tarifas_cooperativa_router
 from src.api.v1.users_router import router as users_router
 from src.core.config import settings
 
@@ -52,6 +56,10 @@ app.include_router(notificaciones_router, prefix="/api/v1")
 app.include_router(rutas_generales_router, prefix="/api/v1")
 app.include_router(rutas_cooperativa_router, prefix="/api/v1")
 app.include_router(rutas_shared_router, prefix="/api/v1")
+app.include_router(precios_generales_router, prefix="/api/v1")
+app.include_router(precios_cooperativa_router, prefix="/api/v1")
+app.include_router(tarifas_cooperativa_router, prefix="/api/v1")
+app.include_router(parametros_router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health", tags=["Salud"])

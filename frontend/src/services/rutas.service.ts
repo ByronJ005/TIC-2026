@@ -25,6 +25,7 @@ export interface Route {
   distance_km: number | string
   estimated_time_minutes: number
   description?: string | null
+  current_price?: string | number | null
   is_active: boolean
   created_at: string
   updated_at: string

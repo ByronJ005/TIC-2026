@@ -98,7 +98,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'precios-generales',
         name: 'precios-generales',
-        component: ModulePlaceholderView,
+        component: () => import('@/views/PreciosGeneralesView.vue'),
         meta: {
           title: 'Precios generales - BoletoYa',
           description: 'Gestión de tarifas y precios base aplicables a todas las cooperativas.',
@@ -138,10 +138,10 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'tarifas',
         name: 'tarifas',
-        component: ModulePlaceholderView,
+        component: () => import('@/views/PreciosTarifasCooperativaView.vue'),
         meta: {
-          title: 'Tarifas específicas - BoletoYa',
-          description: 'Gestión de precios por boleto y descuentos autorizados.',
+          title: 'Precios y tarifas específicas - BoletoYa',
+          description: 'Gestión de precios por ruta y tarifas específicas de la cooperativa.',
           requiresRoles: ['ADMIN_COOPERATIVA'] as UserRole[],
         },
       },

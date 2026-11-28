@@ -27,6 +27,17 @@ class AuditLog(Base):
     entity_id = Column(Integer, nullable=True)
     result = Column(String(20), nullable=False)
     details = Column(Text, nullable=True)
+    user_role = Column(String(50), nullable=True)
+    cooperativa_id = Column(
+        Integer,
+        ForeignKey("cooperatives.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    operation_id = Column(String(64), nullable=True, index=True)
+    old_value = Column(Text, nullable=True)
+    new_value = Column(Text, nullable=True)
+    reason = Column(String(250), nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,

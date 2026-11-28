@@ -14,12 +14,12 @@ El sistema DEBE mostrar en el menú de navegación del Administrador General ún
 - **THEN** el sistema le muestra únicamente el acceso a los módulos: Usuarios, Cooperativas, Rutas generales y Precios generales
 
 ### Requirement: Acceso a módulos del Administrador de Cooperativa
-El sistema DEBE mostrar en el menú de navegación del Administrador de Cooperativa únicamente los accesos a los módulos: "Rutas de cooperativa", "Buses", "Turnos" y "Tarifas específicas".
+El sistema DEBE mostrar en el menú de navegación del Administrador de Cooperativa únicamente los accesos a los módulos: "Rutas de cooperativa", "Buses", "Turnos" y "Precios y tarifas específicas".
 
 #### Scenario: CP-24 Acceso a módulos de Admin de Cooperativa
 - **GIVEN** que un usuario con el rol de "Administrador de Cooperativa" (`ADMIN_COOPERATIVA`) ha iniciado sesión exitosamente
 - **WHEN** visualiza el dashboard principal o el menú de navegación lateral
-- **THEN** el sistema le muestra únicamente el acceso a los módulos: Rutas de cooperativa, Buses, Turnos y Tarifas específicas
+- **THEN** el sistema le muestra únicamente el acceso a los módulos: Rutas de cooperativa, Buses, Turnos y Precios y tarifas específicas
 
 ### Requirement: Acceso a módulos de Secretaria de Cooperativa
 El sistema DEBE mostrar en el menú de navegación de la Secretaria de Cooperativa únicamente el acceso al módulo: "Reservas".
@@ -43,7 +43,7 @@ El sistema DEBE computar la unión matemática de los módulos permitidos cuando
 #### Scenario: CP-27 Acceso a módulos por roles combinados (Admin Coop y Pasajero)
 - **GIVEN** que un usuario que posee múltiples roles activos ("Administrador de Cooperativa" y "Pasajero") ha iniciado sesión exitosamente
 - **WHEN** visualiza el dashboard principal o el menú de navegación lateral
-- **THEN** el sistema le muestra el conjunto exacto de módulos permitidos por ambos roles: Rutas de cooperativa, Buses, Turnos, Tarifas específicas, Reservas y Perfil
+- **THEN** el sistema le muestra el conjunto exacto de módulos permitidos por ambos roles: Rutas de cooperativa, Buses, Turnos, Precios y tarifas específicas, Reservas y Perfil
 
 ### Requirement: Barra lateral colapsable y navegación móvil responsive
 El sistema DEBE permitir contraer y expandir la barra lateral mediante un botón de alternancia en pantallas medianas y grandes, optimizando el espacio visual de trabajo. Asimismo, en pantallas móviles y reducidas, el sistema DEBE disponer de un botón de menú que despliegue la navegación mediante un panel lateral / drawer para garantizar la accesibilidad responsive en cualquier dispositivo.
