@@ -89,4 +89,26 @@ describe('Router Navigation Guards & Role Protection', () => {
     await router.push('/dashboard/perfil')
     expect(router.currentRoute.value.name).toBe('perfil')
   })
+
+  it('S6-01: protects /dashboard/precios-generales for ADMIN_GENERAL and /dashboard/tarifas for ADMIN_COOPERATIVA', async () => {
+    localStorage.setItem(AUTH_TOKEN_KEY, 'valid-test-token')
+    localStorage.setItem(
+      AUTH_USER_KEY,
+      JSON.stringify({ id: 2, roles: ['ADMIN_COOPERATIVA', 'PASAJERO'] }),
+    )
+
+    await router.push('/dashboard/precios-generales')
+    expect(router.currentRoute.value.name).toBe('dashboard')
+
+    await router.push('/dashboard/tarifas')
+    expect(router.currentRoute.value.name).toBe('tarifas')
+    expect(document.title).toBe('Precios y tarifas específicas - BoletoYa')
+
+    localStorage.setItem(
+      AUTH_USER_KEY,
+      JSON.stringify({ id: 1, roles: ['ADMIN_GENERAL', 'PASAJERO'] }),
+    )
+    await router.push('/dashboard/precios-generales')
+    expect(router.currentRoute.value.name).toBe('precios-generales')
+  })
 })

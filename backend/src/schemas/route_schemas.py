@@ -174,6 +174,7 @@ class RouteResponse(BaseModel):
     distance_km: Decimal
     estimated_time_minutes: int
     description: Optional[str] = None
+    current_price: Optional[Decimal] = None
     is_active: bool
     created_at: datetime
     updated_at: datetime

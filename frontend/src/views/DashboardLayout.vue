@@ -86,7 +86,7 @@ const ALL_MODULES: NavModule[] = [
   },
   {
     id: 'tarifas',
-    name: 'Tarifas específicas',
+    name: 'Precios y tarifas específicas',
     path: '/dashboard/tarifas',
     icon: CircleDollarSign,
     allowedRoles: ['ADMIN_COOPERATIVA'],

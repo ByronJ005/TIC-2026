@@ -56,6 +56,33 @@ def roles_or_user(roles_set):
     return roles_set
 
 
+def require_cooperativa_member(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    """
+    Verifies the current user belongs to an existing cooperative without requiring
+    the cooperative to be active. Used for read-only historical consultation when
+    a cooperative has been logically deactivated.
+    """
+    if not current_user.cooperativa_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El usuario no tiene una cooperativa asignada",
+        )
+
+    from src.repositories.cooperativa_repository import CooperativaRepository
+
+    coop_repo = CooperativaRepository(db)
+    coop = coop_repo.get_by_id(current_user.cooperativa_id)
+    if not coop:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="La cooperativa asignada no existe",
+        )
+    return current_user
+
+
 def require_active_cooperativa(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

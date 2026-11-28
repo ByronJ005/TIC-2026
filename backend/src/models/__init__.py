@@ -6,6 +6,13 @@ from src.models.audit_log import AuditLog
 from src.models.locality import Locality
 from src.models.route import Route, RouteStop, CooperativaGeneralRoute
 from src.models.notification import Notification
+from src.models.pricing import (
+    CooperativaFare,
+    NationalFare,
+    PriceAdjustmentOperation,
+    RoutePriceHistory,
+    TerminalFee,
+)
 
 __all__ = [
     "User",
@@ -21,4 +28,9 @@ __all__ = [
     "RouteStop",
     "CooperativaGeneralRoute",
     "Notification",
+    "RoutePriceHistory",
+    "PriceAdjustmentOperation",
+    "NationalFare",
+    "TerminalFee",
+    "CooperativaFare",
 ]

@@ -15,12 +15,28 @@ class ActiveTripsReport(BaseModel):
 class TripReservationGuard(Protocol):
     def check_active_trips_or_reservations(self, route_id: int) -> ActiveTripsReport: ...
 
+    def get_affected_passengers_for_routes(self, route_ids: List[int]) -> List[int]:
+        """
+        Returns unique user IDs of passengers holding future pending reservations
+        (status RESERVADO or CONFIRMADO whose trip has not yet departed) on any of
+        the provided route_ids. Excludes users without reservations, CANCELADO or
+        EXPIRADO reservations, completed trips, and cooperative administrators.
+        """
+        ...
+
+    def get_affected_passengers_for_fare(self, fare_id: int) -> List[int]:
+        """
+        Returns unique user IDs of passengers holding future pending reservations
+        (status RESERVADO or CONFIRMADO whose trip has not yet departed) associated
+        with the deactivated cooperative fare_id, without cancelling reservations.
+        """
+        ...
+
 
 class NoopTripReservationGuard:
     """
-    Default guard implementation for Submódulo 05.
-    Returns 0 active trips and reservations since trips/reservations
-    modules are not yet implemented in this sprint.
+    Default guard implementation while trips and reservations modules are not yet built.
+    Returns empty reports/lists without blocking operations.
     """
 
     def check_active_trips_or_reservations(self, route_id: int) -> ActiveTripsReport:
@@ -29,6 +45,12 @@ class NoopTripReservationGuard:
             active_reservations_count=0,
             affected_user_ids=[],
         )
+
+    def get_affected_passengers_for_routes(self, route_ids: List[int]) -> List[int]:
+        return []
+
+    def get_affected_passengers_for_fare(self, fare_id: int) -> List[int]:
+        return []
 
 
 def get_trip_guard() -> TripReservationGuard:

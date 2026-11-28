@@ -42,6 +42,7 @@ class Route(Base):
     distance_km = Column(Numeric(8, 2), nullable=False)
     estimated_time_minutes = Column(Integer, nullable=False)
     description = Column(String(100), nullable=True)
+    current_price = Column(Numeric(5, 2), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(
         DateTime(timezone=True),
@@ -71,6 +72,13 @@ class Route(Base):
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+    price_history = relationship(
+        "RoutePriceHistory",
+        back_populates="route",
+        cascade="all, delete-orphan",
+        order_by="RoutePriceHistory.created_at.desc()",
+        lazy="noload",
+    )
 
     __table_args__ = (
         CheckConstraint("origin_id <> destination_id", name="ck_routes_origin_destination_diff"),
@@ -78,6 +86,14 @@ class Route(Base):
         CheckConstraint(
             "estimated_time_minutes >= 1 AND estimated_time_minutes <= 1439",
             name="ck_routes_time_range",
+        ),
+        CheckConstraint(
+            "current_price IS NULL OR ("
+            "current_price >= 0.35 AND current_price <= 99.95 "
+            "AND ABS(current_price * 100 - ROUND(current_price * 100)) < 0.0001 "
+            "AND (CAST(ROUND(current_price * 100) AS INTEGER) % 5) = 0"
+            ")",
+            name="ck_routes_current_price_valid",
         ),
         Index(
             "uq_general_routes_origin_dest_dist",

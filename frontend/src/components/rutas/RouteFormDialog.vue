@@ -80,9 +80,9 @@ function onDistanceInput(e: Event) {
   const target = e.target as HTMLInputElement
   let val = target.value.replace(/[^0-9.]/g, '')
   const parts = val.split('.')
-  const integerPart = parts[0].slice(0, 3)
+  const integerPart = (parts[0] ?? '').slice(0, 3)
   if (parts.length > 1) {
-    val = `${integerPart}.${parts[1].slice(0, 2)}`
+    val = `${integerPart}.${(parts[1] ?? '').slice(0, 2)}`
   } else {
     val = integerPart
   }

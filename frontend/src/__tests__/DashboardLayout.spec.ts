@@ -92,7 +92,7 @@ describe('DashboardLayout Module Navigation RBAC (RF-05)', () => {
     expect(navText).toContain('Rutas de cooperativa')
     expect(navText).toContain('Buses')
     expect(navText).toContain('Turnos')
-    expect(navText).toContain('Tarifas específicas')
+    expect(navText).toContain('Precios y tarifas específicas')
     // PASAJERO modules
     expect(navText).toContain('Reservas')
     expect(navText).toContain('Perfil')
