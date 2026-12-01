@@ -118,7 +118,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'buses',
         name: 'buses',
-        component: ModulePlaceholderView,
+        component: () => import('@/views/BusesView.vue'),
         meta: {
           title: 'Buses - BoletoYa',
           description: 'Administración de unidades vehiculares y distribución de asientos.',
