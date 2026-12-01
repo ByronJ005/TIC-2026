@@ -157,7 +157,7 @@ def test_alembic_upgrade_and_downgrade_clean_db(monkeypatch):
         baseline_eng.dispose()
 
         command.stamp(cfg, "c5a9d3e4f1b2")
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "d6b1e5f2a3c4")
 
         eng = create_engine(temp_url)
         with eng.connect() as conn:

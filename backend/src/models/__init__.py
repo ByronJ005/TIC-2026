@@ -13,6 +13,7 @@ from src.models.pricing import (
     RoutePriceHistory,
     TerminalFee,
 )
+from src.models.bus import Bus, BusSeat, BusStatus, BusType
 
 __all__ = [
     "User",
@@ -33,4 +34,8 @@ __all__ = [
     "NationalFare",
     "TerminalFee",
     "CooperativaFare",
+    "Bus",
+    "BusSeat",
+    "BusType",
+    "BusStatus",
 ]

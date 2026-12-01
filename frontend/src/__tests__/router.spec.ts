@@ -111,4 +111,26 @@ describe('Router Navigation Guards & Role Protection', () => {
     await router.push('/dashboard/precios-generales')
     expect(router.currentRoute.value.name).toBe('precios-generales')
   })
+
+  it('S7-01: protects /dashboard/buses exclusively for ADMIN_COOPERATIVA and resolves BusesView (not placeholder)', async () => {
+    localStorage.setItem(AUTH_TOKEN_KEY, 'valid-test-token')
+    localStorage.setItem(
+      AUTH_USER_KEY,
+      JSON.stringify({ id: 1, roles: ['ADMIN_GENERAL', 'PASAJERO'] }),
+    )
+
+    await router.push('/dashboard/buses')
+    expect(router.currentRoute.value.name).toBe('dashboard')
+
+    localStorage.setItem(
+      AUTH_USER_KEY,
+      JSON.stringify({ id: 2, roles: ['ADMIN_COOPERATIVA', 'PASAJERO'] }),
+    )
+    await router.push('/dashboard/buses')
+    expect(router.currentRoute.value.name).toBe('buses')
+    expect(document.title).toBe('Buses - BoletoYa')
+
+    const busesRecord = router.getRoutes().find((r) => r.name === 'buses')
+    expect(busesRecord?.components?.default?.name).not.toBe('ModulePlaceholderView')
+  })
 })
