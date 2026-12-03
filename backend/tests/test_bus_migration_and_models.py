@@ -36,7 +36,7 @@ def test_bus_and_seat_models_db_constraints(db_session):
         plate="PBA-5678",
         bus_type=BusType.DOBLE_PISO.value,
         seat_count=60,
-        first_floor_seat_count=20,
+        first_floor_seat_count=16,
         status=BusStatus.EN_SERVICIO.value,
     )
     db_session.add(bus_b)
@@ -48,7 +48,7 @@ def test_bus_and_seat_models_db_constraints(db_session):
         bus_number=10,
         plate="GBA-9999",
         bus_type=BusType.ESTANDAR.value,
-        seat_count=35,
+        seat_count=40,
     )
     db_session.add(dup_num)
     with pytest.raises(IntegrityError):
@@ -61,7 +61,7 @@ def test_bus_and_seat_models_db_constraints(db_session):
         bus_number=11,
         plate="laa-1234",
         bus_type=BusType.ESTANDAR.value,
-        seat_count=35,
+        seat_count=40,
     )
     db_session.add(dup_plate)
     with pytest.raises(IntegrityError):
@@ -113,7 +113,7 @@ def test_alembic_bus_migration_upgrade_and_downgrade(monkeypatch):
         baseline_eng.dispose()
 
         command.stamp(cfg, "d6b1e5f2a3c4")
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "e7c2f8a1b4d5")
 
         eng = create_engine(temp_url)
         with eng.connect() as conn:

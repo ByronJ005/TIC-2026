@@ -92,10 +92,10 @@ class Bus(Base):
             name="ck_buses_status_valid",
         ),
         CheckConstraint(
-            "(bus_type = 'ESTANDAR' AND seat_count >= 30 AND seat_count <= 45 AND first_floor_seat_count IS NULL) "
-            "OR (bus_type = 'DOBLE_PISO' AND seat_count >= 46 AND seat_count <= 80 "
-            "AND first_floor_seat_count IS NOT NULL AND first_floor_seat_count >= 1 "
-            "AND first_floor_seat_count <= seat_count - 1)",
+            "(bus_type = 'ESTANDAR' AND seat_count >= 40 AND seat_count <= 45 AND first_floor_seat_count IS NULL) "
+            "OR (bus_type = 'DOBLE_PISO' AND seat_count >= 43 AND seat_count <= 64 "
+            "AND first_floor_seat_count IS NOT NULL AND first_floor_seat_count >= 12 "
+            "AND first_floor_seat_count <= 16)",
             name="ck_buses_structure_valid",
         ),
         CheckConstraint(
@@ -143,7 +143,7 @@ class BusSeat(Base):
             name="uq_bus_seats_bus_seat_number",
         ),
         CheckConstraint(
-            "seat_number >= 1 AND seat_number <= 80",
+            "seat_number >= 1 AND seat_number <= 64",
             name="ck_bus_seats_seat_number_range",
         ),
         CheckConstraint(

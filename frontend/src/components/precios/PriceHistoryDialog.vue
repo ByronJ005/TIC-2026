@@ -26,8 +26,12 @@ function formatDateTime(iso: string): string {
   })
 }
 
-function formatChangeType(type: 'FIJO' | 'PORCENTAJE', pct?: string | number | null): string {
+function formatChangeType(
+  type: 'FIJO' | 'PORCENTAJE' | 'REVERSION',
+  pct?: string | number | null,
+): string {
   if (type === 'FIJO') return 'Fijo'
+  if (type === 'REVERSION') return 'Reversión'
   if (pct === null || pct === undefined) return 'Porcentaje'
   const num = Number(pct)
   const sign = num > 0 ? '+' : ''

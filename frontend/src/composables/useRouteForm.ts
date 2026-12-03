@@ -29,6 +29,7 @@ export function useRouteForm() {
   const minutes = ref<string>('')
   const description = ref('')
   const onlyOriginDest = ref(true)
+  const createReturnRoute = ref(true)
   const stops = ref<Array<{ locality_id: number; stop_order: number; locality_name?: string }>>([])
 
   const isEditMode = ref(false)
@@ -63,6 +64,7 @@ export function useRouteForm() {
     minutes.value = ''
     description.value = ''
     onlyOriginDest.value = true
+    createReturnRoute.value = true
     stops.value = []
     isEditMode.value = false
     hasAssociations.value = false
@@ -74,6 +76,7 @@ export function useRouteForm() {
   function populateFromRoute(route: RouteDetail) {
     editingRouteId.value = route.id
     isEditMode.value = true
+    createReturnRoute.value = false
     hasAssociations.value = route.has_associations
     originId.value = route.origin_id
     destinationId.value = route.destination_id
@@ -210,7 +213,7 @@ export function useRouteForm() {
           stop_order: idx + 1,
         }))
 
-    return {
+    const payload: RouteCreatePayload = {
       origin_id: originId.value!,
       destination_id: destinationId.value!,
       name_suffix: nameSuffix.value.trim() ? nameSuffix.value.trim() : null,
@@ -219,6 +222,10 @@ export function useRouteForm() {
       description: description.value.trim() ? description.value.trim() : null,
       stops: stopsPayload,
     }
+    if (!isEditMode.value) {
+      payload.create_return_route = createReturnRoute.value
+    }
+    return payload
   }
 
   return {
@@ -232,6 +239,7 @@ export function useRouteForm() {
     minutes,
     description,
     onlyOriginDest,
+    createReturnRoute,
     stops,
     isEditMode,
     hasAssociations,

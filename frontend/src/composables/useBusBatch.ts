@@ -1,7 +1,11 @@
 import { reactive, ref } from 'vue'
 import {
+  DOBLE_PISO_MAX_SEATS,
+  DOBLE_PISO_MIN_SEATS,
   ERROR_BUS_NUMBER_BATCH_DUPLICATED,
   ERROR_PLATE_BATCH_DUPLICATED,
+  ESTANDAR_MAX_SEATS,
+  ESTANDAR_MIN_SEATS,
   getBatchLimitsError,
   getBrandError,
   getBusNumberError,
@@ -76,11 +80,15 @@ export function useBusBatch() {
     if (nextType === 'ESTANDAR') {
       baseFirstFloorCount.value = ''
       const n = Number(baseSeatCount.value)
-      if (!Number.isInteger(n) || n < 30 || n > 45) baseSeatCount.value = '40'
+      if (!Number.isInteger(n) || n < ESTANDAR_MIN_SEATS || n > ESTANDAR_MAX_SEATS) {
+        baseSeatCount.value = '42'
+      }
     } else {
       const n = Number(baseSeatCount.value)
-      if (!Number.isInteger(n) || n < 46 || n > 80) baseSeatCount.value = '60'
-      if (!baseFirstFloorCount.value) baseFirstFloorCount.value = '16'
+      if (!Number.isInteger(n) || n < DOBLE_PISO_MIN_SEATS || n > DOBLE_PISO_MAX_SEATS) {
+        baseSeatCount.value = '60'
+      }
+      if (!baseFirstFloorCount.value) baseFirstFloorCount.value = '12'
     }
     baseErrors.seatCount = undefined
     baseErrors.firstFloor = undefined
@@ -130,11 +138,15 @@ export function useBusBatch() {
     if (nextType === 'ESTANDAR') {
       row.first_floor_seat_count = ''
       const current = Number(row.seat_count)
-      if (!Number.isInteger(current) || current < 30 || current > 45) row.seat_count = '40'
+      if (!Number.isInteger(current) || current < ESTANDAR_MIN_SEATS || current > ESTANDAR_MAX_SEATS) {
+        row.seat_count = '42'
+      }
     } else {
       const current = Number(row.seat_count)
-      if (!Number.isInteger(current) || current < 46 || current > 80) row.seat_count = '60'
-      if (!row.first_floor_seat_count) row.first_floor_seat_count = '16'
+      if (!Number.isInteger(current) || current < DOBLE_PISO_MIN_SEATS || current > DOBLE_PISO_MAX_SEATS) {
+        row.seat_count = '60'
+      }
+      if (!row.first_floor_seat_count) row.first_floor_seat_count = '12'
     }
   }
 

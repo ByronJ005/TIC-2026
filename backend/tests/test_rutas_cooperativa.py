@@ -12,6 +12,7 @@ from src.schemas.route_schemas import (
     AdoptGeneralRoutesRequest,
     RouteCreate,
     RouteEstadoUpdate,
+    RouteStopInput,
     RouteUpdate,
 )
 from src.services.cooperativa_route_service import CooperativaRouteService
@@ -273,7 +274,7 @@ def test_rutas_cooperativa_api_endpoints_and_isolation(client, db_session, coop_
     loja = make_locality(db_session, "Loja")
     catamayo = make_locality(db_session, "Catamayo")
 
-    # 1. Create specific route via API as admin1
+    # 1. Create specific route via API as admin1 (default create_return_route=True creates main + return)
     create_payload = {
         "origin_id": loja.id,
         "destination_id": catamayo.id,
@@ -282,12 +283,16 @@ def test_rutas_cooperativa_api_endpoints_and_isolation(client, db_session, coop_
     }
     resp = client.post("/api/v1/rutas-cooperativa/especificas", json=create_payload, headers={"Authorization": token1})
     assert resp.status_code == 201
-    route_id = resp.json()["id"]
+    created_body = resp.json()
+    route_id = created_body["id"]
+    assert created_body["return_route_created"] is True
+    assert created_body["return_route_id"] is not None
 
-    # 2. admin1 lists specific routes -> 1 route
+    # 2. admin1 lists specific routes -> 2 routes (Loja - Catamayo and Catamayo - Loja)
     resp = client.get("/api/v1/rutas-cooperativa/especificas", headers={"Authorization": token1})
     assert resp.status_code == 200
-    assert len(resp.json()) == 1
+    assert len(resp.json()) == 2
+    assert {r["name"] for r in resp.json()} == {"Loja - Catamayo", "Catamayo - Loja"}
 
     # 3. admin2 lists specific routes -> 0 routes (isolated!)
     resp = client.get("/api/v1/rutas-cooperativa/especificas", headers={"Authorization": token2})
@@ -308,3 +313,117 @@ def test_rutas_cooperativa_api_endpoints_and_isolation(client, db_session, coop_
     error_data = resp.json()["detail"]
     assert error_data["code"] == CODE_COOPERATIVA_ASIGNADA_INACTIVA
     assert "Por el momento, su cooperativa se encuentra desactivada" in error_data["message"]
+
+
+def test_cooperativa_specific_route_return_options_skip_and_independence(
+    client, db_session, coop_setup
+):
+    service = CooperativaRouteService(db_session)
+    coop1 = coop_setup["coop1"]
+    admin1 = coop_setup["admin1"]
+    token1 = coop_setup["token1"]
+    coop2 = coop_setup["coop2"]
+    admin2 = coop_setup["admin2"]
+
+    loja = make_locality(db_session, "Loja")
+    cariamanga = make_locality(db_session, "Cariamanga")
+    catamayo = make_locality(db_session, "Catamayo")
+    gonzanama = make_locality(db_session, "Gonzanamá")
+
+    # 1. CP-92: Automatic return creation with reversed stops, suffix and description
+    created = service.create_specific_route(
+        cooperativa_id=coop1.id,
+        data=RouteCreate(
+            origin_id=loja.id,
+            destination_id=cariamanga.id,
+            name_suffix="Vía Gonzanamá",
+            distance_km=Decimal("108.00"),
+            estimated_time_minutes=150,
+            description="Turno especial",
+            stops=[
+                RouteStopInput(locality_id=catamayo.id, stop_order=1),
+                RouteStopInput(locality_id=gonzanama.id, stop_order=2),
+            ],
+        ),
+        current_user=admin1,
+    )
+    assert created.return_route_created is True
+    assert created.return_route_skipped_existing is False
+    assert created.return_route_id is not None
+
+    ret_detail = service.get_specific_route_detail(coop1.id, created.return_route_id)
+    assert ret_detail.origin_id == cariamanga.id
+    assert ret_detail.destination_id == loja.id
+    assert ret_detail.name == "Cariamanga - Loja Vía Gonzanamá"
+    assert ret_detail.name_suffix == "Vía Gonzanamá"
+    assert ret_detail.description == "Turno especial"
+    assert [(s.stop_order, s.locality_id) for s in ret_detail.stops] == [
+        (1, gonzanama.id),
+        (2, catamayo.id),
+    ]
+
+    # 2. CA-84.1: create_return_route=False -> only single specific route registered
+    resp_single = client.post(
+        "/api/v1/rutas-cooperativa/especificas",
+        json={
+            "origin_id": catamayo.id,
+            "destination_id": gonzanama.id,
+            "distance_km": "48.00",
+            "estimated_time_minutes": 70,
+            "create_return_route": False,
+        },
+        headers={"Authorization": token1},
+    )
+    assert resp_single.status_code == 201
+    assert resp_single.json()["return_route_created"] is False
+    assert resp_single.json()["return_route_skipped_existing"] is False
+
+    # Even if coop2 creates Gonzanamá -> Catamayo without return, coop1 still doesn't have Gonzanamá -> Catamayo
+    service.create_specific_route(
+        cooperativa_id=coop2.id,
+        data=RouteCreate(
+            origin_id=gonzanama.id,
+            destination_id=catamayo.id,
+            distance_km=Decimal("48.00"),
+            estimated_time_minutes=70,
+            create_return_route=False,
+        ),
+        current_user=admin2,
+    )
+
+    # 3. CA-84.2: coop1 creates Gonzanamá -> Catamayo (48.00) with create_return_route=True while Catamayo -> Gonzanamá (48.00) already exists in coop1
+    resp_skip = client.post(
+        "/api/v1/rutas-cooperativa/especificas",
+        json={
+            "origin_id": gonzanama.id,
+            "destination_id": catamayo.id,
+            "distance_km": "48.00",
+            "estimated_time_minutes": 70,
+            "create_return_route": True,
+        },
+        headers={"Authorization": token1},
+    )
+    assert resp_skip.status_code == 201
+    body_skip = resp_skip.json()
+    assert body_skip["return_route_created"] is False
+    assert body_skip["return_route_skipped_existing"] is True
+    assert body_skip["message"] == "Ruta registrada. La ruta de retorno ya existía"
+
+    # 4. Independence: editing and deactivating main specific route leaves return specific route untouched
+    service.update_specific_route(
+        cooperativa_id=coop1.id,
+        route_id=created.id,
+        data=RouteUpdate(estimated_time_minutes=180, description="Solo ida editada"),
+        current_user=admin1,
+    )
+    service.update_specific_route_estado(
+        cooperativa_id=coop1.id,
+        route_id=created.id,
+        data=RouteEstadoUpdate(is_active=False),
+        current_user=admin1,
+    )
+
+    ret_after = service.get_specific_route_detail(coop1.id, created.return_route_id)
+    assert ret_after.is_active is True
+    assert ret_after.estimated_time_minutes == 150
+    assert ret_after.description == "Turno especial"

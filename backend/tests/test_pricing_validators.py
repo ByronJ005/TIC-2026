@@ -81,14 +81,14 @@ def test_calculate_adjusted_price_examples():
     assert new2 == Decimal("1.95")
 
 
-@pytest.mark.parametrize("pct", ["-50", "-12.5", "0.01", "12", "200", "200.00"])
+@pytest.mark.parametrize("pct", ["1", "1.00", "1.25", "12", "200", "200.00"])
 def test_adjustment_percentage_valid(pct):
     val = validate_adjustment_percentage(pct)
     req = AdjustmentPreviewRequest(percentage=pct)
     assert req.percentage == val
 
 
-@pytest.mark.parametrize("bad_pct", ["0", "0.00", "-50.01", "-60", "200.01", "250", "10.123"])
+@pytest.mark.parametrize("bad_pct", ["0", "0.00", "0.99", "-1", "-12.5", "-50", "200.01", "250", "10.123"])
 def test_adjustment_percentage_invalid(bad_pct):
     with pytest.raises(ValidationError) as exc:
         AdjustmentPreviewRequest(percentage=bad_pct)

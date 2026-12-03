@@ -29,9 +29,9 @@ def test_bus_create_schema_normalizes_and_validates():
         plate="PBA-987",
         bus_type="DOBLE_PISO",
         seat_count=60,
-        first_floor_seat_count=20,
+        first_floor_seat_count=16,
     )
-    assert doble.first_floor_seat_count == 20
+    assert doble.first_floor_seat_count == 16
 
 
 @pytest.mark.parametrize(
@@ -40,14 +40,14 @@ def test_bus_create_schema_normalizes_and_validates():
         {"bus_number": 0, "plate": "LAA-1234", "bus_type": "ESTANDAR", "seat_count": 40},
         {"bus_number": 1000, "plate": "LAA-1234", "bus_type": "ESTANDAR", "seat_count": 40},
         {"bus_number": 1, "plate": "INVALID", "bus_type": "ESTANDAR", "seat_count": 40},
-        {"bus_number": 1, "plate": "LAA-1234", "bus_type": "ESTANDAR", "seat_count": 29},
+        {"bus_number": 1, "plate": "LAA-1234", "bus_type": "ESTANDAR", "seat_count": 39},
         {"bus_number": 1, "plate": "LAA-1234", "bus_type": "DOBLE_PISO", "seat_count": 60},
         {
             "bus_number": 1,
             "plate": "LAA-1234",
             "bus_type": "DOBLE_PISO",
             "seat_count": 60,
-            "first_floor_seat_count": 60,
+            "first_floor_seat_count": 17,
         },
         {
             "bus_number": 1,
@@ -86,7 +86,7 @@ def test_bus_batch_create_schema_enforces_size_and_sequence_limits():
 
 
 def test_bus_update_status_and_seat_status_schemas():
-    upd = BusUpdate(bus_number=10, plate="laa-5555", bus_type="ESTANDAR", seat_count=38)
+    upd = BusUpdate(bus_number=10, plate="laa-5555", bus_type="ESTANDAR", seat_count=42)
     assert upd.plate == "LAA-5555"
     assert upd.first_floor_seat_count is None
 

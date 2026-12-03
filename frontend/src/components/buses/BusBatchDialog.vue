@@ -198,8 +198,8 @@ function onConfirmBatch() {
                 data-test="batch-type-select"
                 @change="onBaseTypeSelect"
               >
-                <option value="ESTANDAR">Estándar (30–45)</option>
-                <option value="DOBLE_PISO">Doble piso (46–80)</option>
+                <option value="ESTANDAR">Estándar (40–45)</option>
+                <option value="DOBLE_PISO">Doble piso (43–64)</option>
               </select>
             </div>
 
@@ -226,7 +226,7 @@ function onConfirmBatch() {
           <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-end">
             <div v-if="baseBusType === 'DOBLE_PISO'" class="space-y-1">
               <label for="batch-first-floor-input" class="block text-xs font-semibold text-foreground">
-                Asientos 1.er piso *
+                Asientos 1.er piso (12–16) *
               </label>
               <input
                 id="batch-first-floor-input"

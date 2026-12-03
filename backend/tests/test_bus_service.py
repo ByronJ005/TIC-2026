@@ -79,14 +79,14 @@ def test_create_bus_estandar_and_doble_piso_with_uniqueness_and_audit(db_session
             plate="PBA-5678",
             bus_type="DOBLE_PISO",
             seat_count=50,
-            first_floor_seat_count=18,
+            first_floor_seat_count=16,
         ),
         current_user=admin2,
     )
     assert doble.bus_number == 7
     seat_map = service.list_seats(coop2.id, doble.id, admin2)
-    assert len([s for s in seat_map.seats if s.floor == 1]) == 18
-    assert len([s for s in seat_map.seats if s.floor == 2]) == 32
+    assert len([s for s in seat_map.seats if s.floor == 1]) == 16
+    assert len([s for s in seat_map.seats if s.floor == 2]) == 34
 
     # Deactivate bus #7 in coop1, then try to reuse #7 in coop1 -> must still reject!
     service.change_status(coop1.id, created.id, BusStatusUpdate(status="INACTIVO"), admin1)
@@ -97,7 +97,7 @@ def test_create_bus_estandar_and_doble_piso_with_uniqueness_and_audit(db_session
                 bus_number=7,
                 plate="GBA-0001",
                 bus_type="ESTANDAR",
-                seat_count=35,
+                seat_count=40,
             ),
             current_user=admin1,
         )
@@ -111,7 +111,7 @@ def test_create_bus_estandar_and_doble_piso_with_uniqueness_and_audit(db_session
                 bus_number=8,
                 plate="laa-1234",
                 bus_type="ESTANDAR",
-                seat_count=35,
+                seat_count=40,
             ),
             current_user=admin2,
         )
@@ -131,7 +131,7 @@ def test_ownership_isolation_returns_403_and_audits_rejection(db_session):
 
     bus1 = service.create_bus(
         cooperativa_id=coop1.id,
-        data=BusCreate(bus_number=1, plate="LAA-1111", bus_type="ESTANDAR", seat_count=32),
+        data=BusCreate(bus_number=1, plate="LAA-1111", bus_type="ESTANDAR", seat_count=42),
         current_user=admin1,
     )
 
@@ -162,15 +162,15 @@ def test_update_bus_inactive_preserved_structure_sync_and_lock(db_session):
             plate="LAA-2020",
             bus_type="DOBLE_PISO",
             seat_count=50,
-            first_floor_seat_count=20,
+            first_floor_seat_count=12,
             brand="Scania",
             manufacture_year=2020,
         ),
         current_user=admin1,
     )
 
-    # Deactivate seat #22 (floor 2) and seat #50 (tail)
-    service.update_seat_status(coop1.id, bus.id, 22, BusSeatStatusUpdate(is_active=False), admin1)
+    # Deactivate seat #14 (floor 2) and seat #50 (tail)
+    service.update_seat_status(coop1.id, bus.id, 14, BusSeatStatusUpdate(is_active=False), admin1)
     service.update_seat_status(coop1.id, bus.id, 50, BusSeatStatusUpdate(is_active=False), admin1)
 
     # Deactivate bus itself -> editing an INACTIVO bus must keep it INACTIVO
@@ -185,19 +185,19 @@ def test_update_bus_inactive_preserved_structure_sync_and_lock(db_session):
             brand="Volvo",
             manufacture_year=2021,
             bus_type="DOBLE_PISO",
-            seat_count=48,  # Reduces 49, 50; changes first_floor from 20 -> 25
-            first_floor_seat_count=25,
+            seat_count=48,  # Reduces 49, 50; changes first_floor from 12 -> 16
+            first_floor_seat_count=16,
         ),
         current_user=admin1,
     )
     assert updated.status == "INACTIVO"
     assert updated.seat_count == 48
-    assert updated.active_seats_count == 47  # Only #22 remains inactive
+    assert updated.active_seats_count == 47  # Only #14 remains inactive
 
     seat_map = service.list_seats(coop1.id, bus.id, admin1)
-    seat_22 = next(s for s in seat_map.seats if s.seat_number == 22)
-    assert seat_22.is_active is False
-    assert seat_22.floor == 1
+    seat_14 = next(s for s in seat_map.seats if s.seat_number == 14)
+    assert seat_14.is_active is False
+    assert seat_14.floor == 1
 
     # Verify audit recorded removed seats (#49 active, #50 inactive)
     sync_log = (
@@ -259,9 +259,9 @@ def test_batch_registration_atomicity_and_rollback_audit(db_session, monkeypatch
                     plate="LAA-1011",
                     bus_type="DOBLE_PISO",
                     seat_count=60,
-                    first_floor_seat_count=20,
+                    first_floor_seat_count=16,
                 ),
-                BusBatchRowInput(bus_number=12, plate="LAA-1012", bus_type="ESTANDAR", seat_count=35),
+                BusBatchRowInput(bus_number=12, plate="LAA-1012", bus_type="ESTANDAR", seat_count=42),
             ],
         ),
         current_user=admin1,
@@ -331,7 +331,7 @@ def test_status_transitions_deactivation_guard_and_reactivation(db_session):
 
     bus = service.create_bus(
         cooperativa_id=coop1.id,
-        data=BusCreate(bus_number=5, plate="LAA-5005", bus_type="ESTANDAR", seat_count=30),
+        data=BusCreate(bus_number=5, plate="LAA-5005", bus_type="ESTANDAR", seat_count=40),
         current_user=admin1,
     )
 
@@ -398,7 +398,7 @@ def test_seat_deactivation_exact_minimum_10_and_reserved_seat_guard(db_session, 
 
     bus = service.create_bus(
         cooperativa_id=coop1.id,
-        data=BusCreate(bus_number=9, plate="LAA-9009", bus_type="ESTANDAR", seat_count=30),
+        data=BusCreate(bus_number=9, plate="LAA-9009", bus_type="ESTANDAR", seat_count=40),
         current_user=admin1,
     )
 
@@ -407,8 +407,8 @@ def test_seat_deactivation_exact_minimum_10_and_reserved_seat_guard(db_session, 
         service.update_seat_status(coop1.id, bus.id, 1, BusSeatStatusUpdate(is_active=False), admin1)
     assert exc_res.value.status_code == 409
 
-    # Deactivate 20 seats (#11..#30) leaving exact minimum of 10 active seats (#1..#10)
-    for seat_num in range(11, 31):
+    # Deactivate 30 seats (#11..#40) leaving exact minimum of 10 active seats (#1..#10)
+    for seat_num in range(11, 41):
         res = service.update_seat_status(
             coop1.id,
             bus.id,

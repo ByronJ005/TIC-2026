@@ -315,6 +315,15 @@ class CooperativaRouteService:
                 detail=ERROR_COOP_ROUTE_DUPLICATED,
             )
 
+        sorted_stops = sorted(data.stops, key=lambda s: s.stop_order) if data.stops else []
+        for s in sorted_stops:
+            stop_loc = self.locality_repo.get_by_id(s.locality_id)
+            if not stop_loc:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"La parada con ID {s.locality_id} no existe",
+                )
+
         full_name = self._resolve_route_name(origin.name, dest.name, data.name_suffix)
         new_route = Route(
             cooperativa_id=cooperativa_id,
@@ -329,18 +338,11 @@ class CooperativaRouteService:
         )
         created = self.route_repo.create(new_route)
 
-        if data.stops:
-            stops_to_save = []
-            for s in data.stops:
-                stop_loc = self.locality_repo.get_by_id(s.locality_id)
-                if not stop_loc:
-                    raise HTTPException(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        detail=f"La parada con ID {s.locality_id} no existe",
-                    )
-                stops_to_save.append(
-                    RouteStop(locality_id=s.locality_id, stop_order=s.stop_order)
-                )
+        if sorted_stops:
+            stops_to_save = [
+                RouteStop(locality_id=s.locality_id, stop_order=s.stop_order)
+                for s in sorted_stops
+            ]
             self.route_repo.replace_stops(created.id, stops_to_save)
 
         self.audit_service.record(
@@ -353,7 +355,64 @@ class CooperativaRouteService:
             details=f"Ruta específica '{created.name}' creada para cooperativa {cooperativa_id}",
         )
 
-        return self.get_specific_route_detail(cooperativa_id, created.id)
+        return_route_created = False
+        return_route_skipped_existing = False
+        return_route_id: Optional[int] = None
+        response_message = "Ruta registrada exitosamente"
+
+        if data.create_return_route:
+            return_exists = self.route_repo.exists_route(
+                origin_id=data.destination_id,
+                destination_id=data.origin_id,
+                distance_km=data.distance_km,
+                cooperativa_id=cooperativa_id,
+            )
+            if return_exists:
+                return_route_skipped_existing = True
+                response_message = "Ruta registrada. La ruta de retorno ya existía"
+            else:
+                return_full_name = self._resolve_route_name(
+                    dest.name, origin.name, data.name_suffix
+                )
+                return_route = Route(
+                    cooperativa_id=cooperativa_id,
+                    origin_id=data.destination_id,
+                    destination_id=data.origin_id,
+                    name=return_full_name,
+                    name_suffix=data.name_suffix,
+                    distance_km=data.distance_km,
+                    estimated_time_minutes=data.estimated_time_minutes,
+                    description=data.description,
+                    is_active=True,
+                )
+                return_created = self.route_repo.create(return_route)
+
+                if sorted_stops:
+                    reversed_stops = [
+                        RouteStop(locality_id=s.locality_id, stop_order=idx)
+                        for idx, s in enumerate(reversed(sorted_stops), start=1)
+                    ]
+                    self.route_repo.replace_stops(return_created.id, reversed_stops)
+
+                self.audit_service.record(
+                    user_id=current_user.id,
+                    action="CREATE_ROUTE",
+                    module="RUTAS",
+                    entity="ROUTE",
+                    entity_id=return_created.id,
+                    result="SUCCESS",
+                    details=f"Ruta específica de retorno '{return_created.name}' creada automáticamente para cooperativa {cooperativa_id}",
+                )
+                return_route_created = True
+                return_route_id = return_created.id
+                response_message = "Ruta y ruta de retorno registradas exitosamente"
+
+        detail = self.get_specific_route_detail(cooperativa_id, created.id)
+        detail.return_route_created = return_route_created
+        detail.return_route_skipped_existing = return_route_skipped_existing
+        detail.return_route_id = return_route_id
+        detail.message = response_message
+        return detail
 
     def update_specific_route(
         self,

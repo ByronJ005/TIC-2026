@@ -29,7 +29,7 @@ def test_bus_repository_filters_pagination_and_bulk_checks(db_session):
         plate="LAA-2002",
         bus_type=BusType.DOBLE_PISO.value,
         seat_count=60,
-        first_floor_seat_count=20,
+        first_floor_seat_count=16,
         status=BusStatus.EN_REPOSO.value,
     )
     b3 = Bus(
@@ -37,7 +37,7 @@ def test_bus_repository_filters_pagination_and_bulk_checks(db_session):
         bus_number=25,
         plate="PBA-3003",
         bus_type=BusType.ESTANDAR.value,
-        seat_count=35,
+        seat_count=42,
         status=BusStatus.INACTIVO.value,
     )
     other = Bus(
@@ -104,26 +104,26 @@ def test_bus_seat_repository_crud_and_for_update(db_session):
             bus_number=5,
             plate="LAA-5555",
             bus_type=BusType.ESTANDAR.value,
-            seat_count=30,
+            seat_count=40,
         )
     )
     seats = [
         BusSeat(bus_id=bus.id, seat_number=i, floor=1, is_active=True)
-        for i in range(1, 31)
+        for i in range(1, 41)
     ]
     seat_repo.add_all(seats)
     db_session.commit()
 
     loaded = seat_repo.list_by_bus(bus.id)
-    assert len(loaded) == 30
+    assert len(loaded) == 40
     assert loaded[0].seat_number == 1
-    assert loaded[-1].seat_number == 30
+    assert loaded[-1].seat_number == 40
 
     seat_10 = seat_repo.get_by_bus_and_number_for_update(bus.id, 10)
     assert seat_10 is not None
     seat_10.is_active = False
     db_session.commit()
 
-    seat_repo.delete_seats(loaded[25:])
+    seat_repo.delete_seats(loaded[35:])
     db_session.commit()
-    assert len(seat_repo.list_by_bus(bus.id)) == 25
+    assert len(seat_repo.list_by_bus(bus.id)) == 35

@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from src.core.datetime_utils import utc_now
 from src.core.http_status import VALIDATION_ERROR_STATUS
 
 from src.core.pricing import (
@@ -16,9 +17,12 @@ from src.core.pricing import (
     ERROR_ADJUSTMENT_OUT_OF_RANGE,
     ERROR_ADJUSTMENT_PREVIEW_STALE,
     ERROR_NO_ELIGIBLE_ROUTES_FOR_ADJUSTMENT,
+    ERROR_NO_ELIGIBLE_ROUTES_FOR_ROLLBACK,
+    ERROR_NO_REVERSIBLE_ADJUSTMENT,
     ERROR_PRICE_OUT_OF_RANGE,
+    ERROR_ROLLBACK_ALREADY_PROCESSED,
+    ERROR_ROLLBACK_PREVIEW_STALE,
     PRICE_MAX,
-    PRICE_MIN,
     calculate_adjusted_price,
 )
 from src.models.pricing import PriceAdjustmentOperation, RoutePriceHistory
@@ -34,10 +38,15 @@ from src.schemas.pricing_schemas import (
     AdjustmentPreviewRow,
     CooperativaPricingContextResponse,
     CooperativaSpecificPricesGroupResponse,
+    LastReversibleOperationResponse,
     OmittedRouteInfo,
     PriceFixedRequest,
     PriceHistoryItemResponse,
     PriceHistoryResponse,
+    RollbackConfirmRequest,
+    RollbackConfirmResponse,
+    RollbackPreviewResponse,
+    RollbackPreviewRow,
     RoutePriceItemResponse,
 )
 from src.services.audit_service import AuditContext, AuditService
@@ -458,7 +467,7 @@ class RoutePricingService:
             current_price = Decimal(str(route.current_price)).quantize(CENT_QUANT)
             calculated, new_price = calculate_adjusted_price(current_price, percentage)
 
-            if new_price < PRICE_MIN or new_price > PRICE_MAX:
+            if new_price > PRICE_MAX:
                 row_status: Literal["CAMBIA", "SIN_CAMBIO", "FUERA_DE_RANGO"] = "FUERA_DE_RANGO"
                 err_msg = ERROR_PRICE_OUT_OF_RANGE
                 out_of_range_count += 1
@@ -802,6 +811,473 @@ class RoutePricingService:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="No se pudo completar el ajuste porcentual masivo",
+            ) from exc
+
+    def get_last_reversible_adjustment(
+        self,
+        scope: PricingScope,
+    ) -> LastReversibleOperationResponse:
+        op = self.repository.get_latest_operation_for_scope(
+            scope=scope.scope_type,
+            cooperativa_id=scope.cooperativa_id if scope.scope_type == "COOPERATIVA" else None,
+        )
+        if not op or op.reverted_at is not None:
+            return LastReversibleOperationResponse(has_reversible=False)
+
+        created_by_name = (
+            f"{op.created_by_user.first_name} {op.created_by_user.last_name}".strip()
+            if op.created_by_user
+            else None
+        )
+        return LastReversibleOperationResponse(
+            has_reversible=True,
+            operation_id=op.operation_id,
+            percentage=Decimal(str(op.percentage)).quantize(CENT_QUANT),
+            affected_routes=op.affected_routes,
+            reason=op.reason,
+            created_by_name=created_by_name,
+            created_at=op.created_at,
+        )
+
+    @staticmethod
+    def _compute_rollback_version(
+        op: PriceAdjustmentOperation,
+        routes: List[Route],
+        latest_hist_by_route: dict,
+    ) -> str:
+        ordered = sorted(routes, key=lambda r: r.id)
+        reverted_token = "1" if op.reverted_at is not None else "0"
+        parts = [f"op={op.operation_id}:rev={reverted_token}"]
+        for route in ordered:
+            price_token = (
+                f"{Decimal(str(route.current_price)).quantize(CENT_QUANT):.2f}"
+                if route.current_price is not None
+                else "NULL"
+            )
+            coop_active_token = (
+                "1"
+                if (
+                    route.cooperativa_id is None
+                    or (route.cooperativa is not None and bool(route.cooperativa.is_active))
+                )
+                else "0"
+            )
+            latest_hist = latest_hist_by_route.get(route.id)
+            hist_token = str(latest_hist.id) if latest_hist else "0"
+            parts.append(
+                f"{route.id}:{int(bool(route.is_active))}:{coop_active_token}:{price_token}:{hist_token}"
+            )
+        payload = "|".join(parts)
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _evaluate_rollback_rows(
+        op_entries: List[RoutePriceHistory],
+        routes_by_id: dict,
+        latest_hist_by_route: dict,
+    ):
+        rows: List[RollbackPreviewRow] = []
+        restorable_count = 0
+        omitted_modified_count = 0
+        omitted_inactive_count = 0
+
+        for entry in op_entries:
+            route: Optional[Route] = routes_by_id.get(entry.route_id)
+            if route is None or entry.previous_price is None:
+                continue
+
+            coop_name = route.cooperativa.name if route.cooperativa else None
+            adjusted_price = Decimal(str(entry.new_price)).quantize(CENT_QUANT)
+            restored_price = Decimal(str(entry.previous_price)).quantize(CENT_QUANT)
+            current_price = (
+                Decimal(str(route.current_price)).quantize(CENT_QUANT)
+                if route.current_price is not None
+                else None
+            )
+            latest_hist: Optional[RoutePriceHistory] = latest_hist_by_route.get(route.id)
+
+            was_modified_after = (
+                latest_hist is None
+                or latest_hist.id != entry.id
+                or current_price is None
+                or current_price != adjusted_price
+            )
+            if was_modified_after:
+                row_status: Literal[
+                    "RESTAURA",
+                    "OMITIDA_MODIFICADA",
+                    "OMITIDA_INACTIVA",
+                    "OMITIDA_COOPERATIVA_INACTIVA",
+                ] = "OMITIDA_MODIFICADA"
+                omission_msg = "Actualizada después del ajuste masivo; se mantiene su precio vigente"
+                omitted_modified_count += 1
+            elif (
+                route.cooperativa_id is not None
+                and route.cooperativa is not None
+                and not route.cooperativa.is_active
+            ):
+                row_status = "OMITIDA_COOPERATIVA_INACTIVA"
+                omission_msg = "Cooperativa desactivada"
+                omitted_inactive_count += 1
+            elif not route.is_active:
+                row_status = "OMITIDA_INACTIVA"
+                omission_msg = "Ruta inactiva"
+                omitted_inactive_count += 1
+            else:
+                row_status = "RESTAURA"
+                omission_msg = None
+                restorable_count += 1
+
+            rows.append(
+                RollbackPreviewRow(
+                    route_id=route.id,
+                    route_name=route.name,
+                    scope_label=coop_name if coop_name else "General",
+                    cooperativa_id=route.cooperativa_id,
+                    cooperativa_name=coop_name,
+                    origin_name=route.origin.name if route.origin else None,
+                    destination_name=route.destination.name if route.destination else None,
+                    current_price=current_price,
+                    adjusted_price=adjusted_price,
+                    restored_price=restored_price,
+                    status=row_status,
+                    omission_message=omission_msg,
+                )
+            )
+
+        return rows, restorable_count, omitted_modified_count, omitted_inactive_count
+
+    def preview_rollback(
+        self,
+        scope: PricingScope,
+        current_user: User,
+    ) -> RollbackPreviewResponse:
+        audit_role = self._resolve_audit_role(current_user, scope)
+        coop_filter = scope.cooperativa_id if scope.scope_type == "COOPERATIVA" else None
+        op = self.repository.get_latest_operation_for_scope(
+            scope=scope.scope_type,
+            cooperativa_id=coop_filter,
+        )
+        if not op or op.reverted_at is not None:
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="PREVIEW_BULK_ROLLBACK",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                result="REJECTED",
+                details=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    reason=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+            )
+
+        op_entries = self.repository.list_operation_history_entries(op.operation_id)
+        route_ids = [e.route_id for e in op_entries]
+        routes = self.repository.get_routes_by_ids(route_ids, for_update=False)
+        routes_by_id = {r.id: r for r in routes}
+        latest_hist_by_route = self.repository.get_latest_history_by_route_ids(route_ids)
+
+        (
+            rows,
+            restorable_count,
+            omitted_modified_count,
+            omitted_inactive_count,
+        ) = self._evaluate_rollback_rows(op_entries, routes_by_id, latest_hist_by_route)
+
+        revert_operation_id = str(uuid.uuid4())
+        version = self._compute_rollback_version(op, routes, latest_hist_by_route)
+
+        return RollbackPreviewResponse(
+            target_operation_id=op.operation_id,
+            revert_operation_id=revert_operation_id,
+            version=version,
+            original_percentage=Decimal(str(op.percentage)).quantize(CENT_QUANT),
+            original_created_at=op.created_at,
+            original_reason=op.reason,
+            rows=rows,
+            restorable_count=restorable_count,
+            omitted_modified_count=omitted_modified_count,
+            omitted_inactive_count=omitted_inactive_count,
+            can_confirm=restorable_count > 0,
+        )
+
+    def confirm_rollback(
+        self,
+        scope: PricingScope,
+        data: RollbackConfirmRequest,
+        current_user: User,
+    ) -> RollbackConfirmResponse:
+        audit_role = self._resolve_audit_role(current_user, scope)
+
+        if self.repository.revert_operation_exists(data.revert_operation_id):
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="REVERT_BULK_ADJUSTMENT",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                result="REJECTED",
+                details=ERROR_ADJUSTMENT_OPERATION_DUPLICATED,
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    operation_id=data.revert_operation_id,
+                    reason=ERROR_ADJUSTMENT_OPERATION_DUPLICATED,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_ADJUSTMENT_OPERATION_DUPLICATED,
+            )
+
+        coop_filter = scope.cooperativa_id if scope.scope_type == "COOPERATIVA" else None
+        op = self.repository.get_latest_operation_for_scope(
+            scope=scope.scope_type,
+            cooperativa_id=coop_filter,
+            for_update=True,
+        )
+        if not op:
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="REVERT_BULK_ADJUSTMENT",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                result="REJECTED",
+                details=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    operation_id=data.revert_operation_id,
+                    reason=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+            )
+
+        if op.operation_id == data.target_operation_id and op.reverted_at is not None:
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="REVERT_BULK_ADJUSTMENT",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                entity_id=op.id,
+                result="REJECTED",
+                details=ERROR_ROLLBACK_ALREADY_PROCESSED,
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    operation_id=data.revert_operation_id,
+                    reason=ERROR_ROLLBACK_ALREADY_PROCESSED,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_ROLLBACK_ALREADY_PROCESSED,
+            )
+
+        if op.operation_id != data.target_operation_id or op.reverted_at is not None:
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="REVERT_BULK_ADJUSTMENT",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                entity_id=op.id,
+                result="REJECTED",
+                details=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    operation_id=data.revert_operation_id,
+                    reason=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_NO_REVERSIBLE_ADJUSTMENT,
+            )
+
+        op_entries = self.repository.list_operation_history_entries(op.operation_id)
+        route_ids = [e.route_id for e in op_entries]
+        locked_routes = self.repository.get_routes_by_ids(route_ids, for_update=True)
+        routes_by_id = {r.id: r for r in locked_routes}
+        latest_hist_by_route = self.repository.get_latest_history_by_route_ids(route_ids)
+
+        current_version = self._compute_rollback_version(op, locked_routes, latest_hist_by_route)
+        if current_version != data.version:
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="REVERT_BULK_ADJUSTMENT",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                entity_id=op.id,
+                result="REJECTED",
+                details=ERROR_ROLLBACK_PREVIEW_STALE,
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    operation_id=data.revert_operation_id,
+                    reason=ERROR_ROLLBACK_PREVIEW_STALE,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_ROLLBACK_PREVIEW_STALE,
+            )
+
+        (
+            rows,
+            restorable_count,
+            omitted_modified_count,
+            omitted_inactive_count,
+        ) = self._evaluate_rollback_rows(op_entries, routes_by_id, latest_hist_by_route)
+
+        if restorable_count == 0:
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="REVERT_BULK_ADJUSTMENT",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                entity_id=op.id,
+                result="REJECTED",
+                details=ERROR_NO_ELIGIBLE_ROUTES_FOR_ROLLBACK,
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    operation_id=data.revert_operation_id,
+                    reason=ERROR_NO_ELIGIBLE_ROUTES_FOR_ROLLBACK,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_NO_ELIGIBLE_ROUTES_FOR_ROLLBACK,
+            )
+
+        restored_rows = [r for r in rows if r.status == "RESTAURA"]
+        omitted_total = omitted_modified_count + omitted_inactive_count
+        effective_reason = data.reason or f"Reversión de ajuste masivo (+{Decimal(str(op.percentage)):.2f}%)"
+        old_summary = {str(r.route_id): f"{r.current_price:.2f}" for r in restored_rows if r.current_price is not None}
+        new_summary = {str(r.route_id): f"{r.restored_price:.2f}" for r in restored_rows}
+
+        try:
+            op.reverted_at = utc_now()
+            op.reverted_by_user_id = current_user.id
+            op.revert_reason = effective_reason
+            op.revert_operation_id = data.revert_operation_id
+
+            for row in restored_rows:
+                route_model = routes_by_id[row.route_id]
+                route_model.current_price = row.restored_price
+                self.repository.add_history(
+                    RoutePriceHistory(
+                        route_id=route_model.id,
+                        previous_price=row.current_price,
+                        new_price=row.restored_price,
+                        change_type="REVERSION",
+                        percentage=None,
+                        reason=effective_reason,
+                        operation_id=data.revert_operation_id,
+                        changed_by_user_id=current_user.id,
+                    )
+                )
+
+            self.db.add(
+                self._build_inline_audit(
+                    user_id=current_user.id,
+                    action="REVERT_BULK_ADJUSTMENT",
+                    entity="PRICE_ADJUSTMENT_OPERATION",
+                    entity_id=op.id,
+                    result="SUCCESS",
+                    details=(
+                        f"Reversión de ajuste masivo (+{Decimal(str(op.percentage)):.2f}%) aplicada a "
+                        f"{len(restored_rows)} ruta(s); {omitted_total} omitida(s)"
+                    ),
+                    context=AuditContext(
+                        user_role=audit_role,
+                        cooperativa_id=scope.cooperativa_id,
+                        operation_id=data.revert_operation_id,
+                        old_value=json.dumps(old_summary),
+                        new_value=json.dumps(new_summary),
+                        reason=effective_reason,
+                    ),
+                )
+            )
+            self.db.commit()
+
+            restored_route_ids = [row.route_id for row in restored_rows]
+            affected_passenger_ids = self.trip_guard.get_affected_passengers_for_routes(
+                restored_route_ids
+            )
+            if affected_passenger_ids:
+                self.notification_service.notify_users(
+                    user_ids=affected_passenger_ids,
+                    title="Reversión tarifaria en rutas con reserva futura",
+                    message=(
+                        "Se revirtió el último ajuste tarifario en rutas donde mantiene una "
+                        "reserva futura pendiente."
+                    ),
+                )
+
+            if omitted_total > 0:
+                msg = (
+                    f"Ajuste masivo revertido en {len(restored_rows)} ruta(s). "
+                    f"{omitted_total} ruta(s) fueron omitidas por haber sido actualizadas o desactivadas después del ajuste."
+                )
+            else:
+                msg = f"Ajuste masivo revertido exitosamente en {len(restored_rows)} ruta(s)"
+
+            return RollbackConfirmResponse(
+                target_operation_id=op.operation_id,
+                revert_operation_id=data.revert_operation_id,
+                restored_count=len(restored_rows),
+                omitted_count=omitted_total,
+                message=msg,
+            )
+        except IntegrityError as exc:
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="REVERT_BULK_ADJUSTMENT",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                entity_id=op.id,
+                result="REJECTED",
+                details=ERROR_ADJUSTMENT_OPERATION_DUPLICATED,
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    operation_id=data.revert_operation_id,
+                    reason=ERROR_ADJUSTMENT_OPERATION_DUPLICATED,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_ADJUSTMENT_OPERATION_DUPLICATED,
+            ) from exc
+        except Exception as exc:
+            self.audit_service.record_after_rollback(
+                user_id=current_user.id,
+                action="REVERT_BULK_ADJUSTMENT",
+                module=AUDIT_MODULE_PRICING,
+                entity="PRICE_ADJUSTMENT_OPERATION",
+                entity_id=op.id,
+                result="ERROR",
+                details="Error transaccional al revertir ajuste porcentual masivo",
+                context=AuditContext(
+                    user_role=audit_role,
+                    cooperativa_id=scope.cooperativa_id,
+                    operation_id=data.revert_operation_id,
+                    reason=effective_reason,
+                ),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="No se pudo completar la reversión del ajuste porcentual masivo",
             ) from exc
 
     def get_route_history(

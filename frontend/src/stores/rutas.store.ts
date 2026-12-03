@@ -82,9 +82,23 @@ export const useRutasStore = defineStore('rutas', () => {
     }
   }
 
+  function resolveCreateFeedbackMessage(res: RouteDetail, fallbackLabel: string): string {
+    if (res.message) return res.message
+    if (res.return_route_skipped_existing) {
+      return 'Ruta registrada. La ruta de retorno ya existía'
+    }
+    if (res.return_route_created) {
+      return 'Ruta y ruta de retorno registradas exitosamente'
+    }
+    return fallbackLabel
+  }
+
   async function createGeneralRoute(data: RouteCreatePayload): Promise<RouteDetail> {
     const res = await createGeneralRouteApi(data)
-    feedbackMessage.value = `Ruta "${res.name}" creada exitosamente`
+    feedbackMessage.value = resolveCreateFeedbackMessage(
+      res,
+      `Ruta "${res.name}" creada exitosamente`,
+    )
     return res
   }
 
@@ -195,7 +209,10 @@ export const useRutasStore = defineStore('rutas', () => {
 
   async function createSpecificRoute(data: RouteCreatePayload): Promise<RouteDetail> {
     const res = await createSpecificRouteApi(data)
-    feedbackMessage.value = `Ruta propia "${res.name}" creada exitosamente`
+    feedbackMessage.value = resolveCreateFeedbackMessage(
+      res,
+      `Ruta propia "${res.name}" creada exitosamente`,
+    )
     return res
   }
 

@@ -178,6 +178,7 @@ function toggleCoopAccordion(coopId: number) {
     <div
       v-if="store.feedbackMessage"
       class="p-4 rounded-xl border border-primary/20 bg-primary/10 text-primary text-sm flex items-center justify-between"
+      data-test="routes-feedback-banner"
     >
       <span>{{ store.feedbackMessage }}</span>
       <button

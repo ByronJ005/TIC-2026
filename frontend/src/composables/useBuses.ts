@@ -1,5 +1,9 @@
 import { computed, reactive, ref, type Ref } from 'vue'
 import {
+  DOBLE_PISO_MAX_SEATS,
+  DOBLE_PISO_MIN_SEATS,
+  ESTANDAR_MAX_SEATS,
+  ESTANDAR_MIN_SEATS,
   getBrandError,
   getBusNumberError,
   getFirstFloorError,
@@ -124,16 +128,16 @@ export function useBusForm() {
     if (nextType === 'ESTANDAR') {
       firstFloorSeatCount.value = ''
       const current = Number(seatCount.value)
-      if (!Number.isInteger(current) || current < 30 || current > 45) {
-        seatCount.value = '40'
+      if (!Number.isInteger(current) || current < ESTANDAR_MIN_SEATS || current > ESTANDAR_MAX_SEATS) {
+        seatCount.value = '42'
       }
     } else {
       const current = Number(seatCount.value)
-      if (!Number.isInteger(current) || current < 46 || current > 80) {
+      if (!Number.isInteger(current) || current < DOBLE_PISO_MIN_SEATS || current > DOBLE_PISO_MAX_SEATS) {
         seatCount.value = '60'
       }
       if (!firstFloorSeatCount.value) {
-        firstFloorSeatCount.value = '16'
+        firstFloorSeatCount.value = '12'
       }
     }
     errors.seat_count = undefined

@@ -217,6 +217,43 @@ def test_ca112_ca113_coop_route_pricing_and_isolation(client, db_session, coop_s
     assert Decimal(str(coop_scenario["spec_b"].current_price)) == Decimal("4.00")
     assert Decimal(str(coop_scenario["gen_adopted"].current_price)) == Decimal("1.25")
 
+    # Coop B has no reversible adjustment, while Coop A has its +10% adjustment reversible
+    rev_b = client.get("/api/v1/precios-cooperativa/ajuste/ultimo-reversible", headers=coop_scenario["headers_b"])
+    assert rev_b.status_code == 200
+    assert rev_b.json()["has_reversible"] is False
+
+    rev_a = client.get("/api/v1/precios-cooperativa/ajuste/ultimo-reversible", headers=headers_a)
+    assert rev_a.status_code == 200
+    assert rev_a.json()["has_reversible"] is True
+
+    # Manually edit spec_a1 to $3.00 -> partial rollback restores spec_a2 ($2.20 -> $2.00) and omits spec_a1
+    client.put(
+        f"/api/v1/precios-cooperativa/rutas/{coop_scenario['spec_a1'].id}/precio",
+        json={"price": "3.00"},
+        headers=headers_a,
+    )
+    rb_prev = client.post("/api/v1/precios-cooperativa/ajuste/reversion/vista-previa", headers=headers_a)
+    assert rb_prev.status_code == 200
+    rb_data = rb_prev.json()
+    assert rb_data["restorable_count"] == 1
+    assert rb_data["omitted_modified_count"] == 1
+
+    rb_conf = client.post(
+        "/api/v1/precios-cooperativa/ajuste/reversion/confirmar",
+        json={
+            "target_operation_id": rb_data["target_operation_id"],
+            "revert_operation_id": rb_data["revert_operation_id"],
+            "version": rb_data["version"],
+        },
+        headers=headers_a,
+    )
+    assert rb_conf.status_code == 200
+    assert rb_conf.json()["restored_count"] == 1
+    db_session.refresh(coop_scenario["spec_a1"])
+    db_session.refresh(coop_scenario["spec_a2"])
+    assert Decimal(str(coop_scenario["spec_a1"].current_price)) == Decimal("3.00")
+    assert Decimal(str(coop_scenario["spec_a2"].current_price)) == Decimal("2.00")
+
 
 def test_ca114_to_ca120_cooperativa_fares_crud_uniqueness_and_isolation(
     client, db_session, coop_scenario

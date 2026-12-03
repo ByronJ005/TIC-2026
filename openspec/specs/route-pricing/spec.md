@@ -51,11 +51,11 @@ Las rutas inactivas DEBEN conservar su precio e historial, DEBEN admitir edició
 - **THEN** el sistema actualiza el precio, registra el historial y la ruta permanece inactiva
 
 ### Requirement: Ajuste porcentual masivo con vista previa de solo lectura
-El ajuste masivo DEBE aceptar un porcentaje distinto de `0%` entre `-50%` y `+200%` (hasta 2 decimales). Ejecutado por `ADMIN_GENERAL` DEBE aplicar a todas las rutas activas con precio del terminal (generales y específicas de cooperativas activas, omitiendo cooperativas desactivadas) mostrando el alcance (`General` o cooperativa) en la vista previa; ejecutado por `ADMIN_COOPERATIVA` DEBE aplicar solo a sus rutas específicas activas con precio.
+El ajuste masivo SHALL aceptar únicamente un porcentaje positivo entre `1%` y `200%` (hasta 2 decimales). Ejecutado por `ADMIN_GENERAL` MUST aplicar a todas las rutas activas con precio del terminal (generales y específicas de cooperativas activas, omitiendo cooperativas desactivadas) mostrando el alcance (`General` o cooperativa) en la vista previa; ejecutado por `ADMIN_COOPERATIVA` MUST aplicar solo a sus rutas específicas activas con precio.
 
 #### Scenario: CA-107 Previsualizar y aplicar con redondeo hacia arriba
 - **GIVEN** rutas con precio `$1.25` y `$1.70` y una ruta sin precio
-- **WHEN** el administrador ingresa `+12%`, genera la vista previa y confirma
+- **WHEN** el administrador ingresa `12%`, genera la vista previa y confirma
 - **THEN** la vista previa muestra `$1.25` → `$1.40` y `$1.70` → `$1.904` → `$1.95`, avisa que la ruta sin precio se omite y, al confirmar, actualiza las rutas válidas en una sola transacción con su historial y el evento global
 
 #### Scenario: CA-112 Ajuste masivo del Administrador General a generales y específicas omitiendo cooperativas desactivadas
@@ -65,8 +65,8 @@ El ajuste masivo DEBE aceptar un porcentaje distinto de `0%` entre `-50%` y `+20
 
 #### Scenario: CA-109 Porcentaje fuera de rango
 - **GIVEN** el modal de ajuste porcentual
-- **WHEN** el usuario ingresa `0%`, un valor menor a `-50%` o mayor a `+200%`
-- **THEN** el sistema impide generar la vista previa y muestra "El porcentaje debe estar entre -50% y +200% y ser distinto de 0%"
+- **WHEN** el usuario ingresa un valor menor a `1%` (incluyendo `0%` o negativos) o mayor a `200%`
+- **THEN** el sistema impide generar la vista previa y muestra "El porcentaje debe estar entre 1% y +200%"
 
 #### Scenario: CA-110 Sin rutas con precio vigente
 - **GIVEN** que ninguna ruta elegible del alcance tiene precio vigente activo
@@ -82,15 +82,15 @@ Todo precio calculado en un ajuste porcentual DEBE redondearse siempre hacia arr
 - **THEN** los resultados son `$1.85`, `$1.95` y `$1.40` respectivamente
 
 ### Requirement: Bloqueo de ajustes fuera de rango
-Si el precio redondeado de alguna fila queda por debajo de `$0.35` o supera `$99.95`, la vista previa DEBE resaltar esas filas en error y el sistema DEBE bloquear la confirmación en interfaz y backend.
+Si el precio redondeado de alguna fila supera el máximo permitido (`$99.95`), la vista previa SHALL resaltar esas filas en error y el sistema MUST bloquear la confirmación en interfaz y backend.
 
 #### Scenario: CA-108 Fila fuera de rango
-- **GIVEN** una ruta con precio `$0.50` o `$60.00`
-- **WHEN** el administrador previsualiza `-50%` (resulta `$0.25`) o `+100%` (resulta `$120.00`)
-- **THEN** la fila se marca en error indicando el rango permitido y el botón de confirmar queda deshabilitado
+- **GIVEN** una ruta con precio `$60.00`
+- **WHEN** el administrador previsualiza `+100%` (resulta `$120.00`)
+- **THEN** la fila se marca en error indicando el rango permitido (`$0.35` – `$99.95`) y el botón de confirmar queda deshabilitado
 
 #### Scenario: Confirmación forzada por la API
-- **GIVEN** un ajuste cuyo resultado deja alguna ruta fuera de rango
+- **GIVEN** un ajuste cuyo resultado deja alguna ruta por encima de `$99.95`
 - **WHEN** se envía la confirmación directamente a la API
 - **THEN** el backend rechaza la operación completa sin cambios parciales
 
@@ -116,17 +116,17 @@ Si tras el redondeo el precio nuevo coincide con el actual, la fila DEBE marcars
 - **THEN** el sistema no persiste historial ni evento global e informa que no hubo cambios
 
 ### Requirement: Atomicidad e historial de precios por ruta
-Cada precio fijo o ajuste masivo DEBE ejecutarse en una única transacción que actualice el precio vigente, el historial por ruta y, en ajustes con cambios, el evento global, sin dejar registros parciales ante fallo.
+Cada precio fijo, ajuste masivo o reversión de ajuste masivo SHALL ejecutarse en una única transacción que actualice el precio vigente, el historial inmutable por ruta (con tipo `FIJO`, `PORCENTAJE` o `REVERSION`) y, cuando corresponda, el registro global de operación, sin dejar registros parciales ante fallo.
 
 #### Scenario: Fallo parcial revierte todo
-- **GIVEN** un ajuste masivo en el que una ruta falla durante la persistencia
+- **GIVEN** un ajuste masivo o reversión en el que una ruta falla durante la persistencia
 - **WHEN** la transacción se revierte
-- **THEN** ninguna ruta cambia de precio y no existe historial ni evento global del intento
+- **THEN** ninguna ruta cambia de precio y no existe historial ni estado parcial del intento
 
 #### Scenario: CA-111 Consultar el historial de una ruta
-- **GIVEN** una ruta con varios cambios de precio fijos y porcentuales
+- **GIVEN** una ruta con varios cambios de precio fijos, porcentuales y reversiones
 - **WHEN** el usuario autorizado pulsa "Ver historial"
-- **THEN** el sistema abre un modal de solo lectura ordenado del más reciente al más antiguo con fecha y hora, precio anterior, precio nuevo, tipo, porcentaje, motivo y usuario responsable
+- **THEN** el sistema abre un modal de solo lectura ordenado del más reciente al más antiguo con fecha y hora, precio anterior, precio nuevo, tipo (`Fijo`, `Porcentaje` o `Reversión`), porcentaje, motivo y usuario responsable
 
 ### Requirement: Supervisión de precios de rutas específicas por el Administrador General
 Debajo de las rutas generales en "Precios generales", el sistema DEBE mostrar los precios de las rutas específicas agrupados por cooperativa en modo solo lectura, con acceso a "Ver historial" y sin acciones de edición.
@@ -158,15 +158,15 @@ Si la cooperativa está desactivada, la interfaz DEBE ocultar las secciones de g
 - **THEN** ve únicamente el mensaje de cooperativa desactivada y cualquier escritura por la API responde HTTP 403 conservando la información
 
 ### Requirement: Auditoría de precios de rutas
-Toda asignación, edición y ajuste masivo de precios DEBE registrarse en auditoría (módulo `PRECIOS_TARIFAS`), incluidos intentos rechazados o fallidos, con usuario, rol, cooperativa cuando aplique, fecha y hora, acción, entidad, resultado, motivo y valores anterior y nuevo, sin datos sensibles.
+Toda asignación, edición, ajuste masivo y reversión de ajuste masivo SHALL registrarse en auditoría (módulo `PRECIOS_TARIFAS`), incluidos intentos rechazados o fallidos, con usuario, rol, cooperativa cuando aplique, fecha y hora, acción, entidad, resultado, motivo y valores anterior y nuevo, sin datos sensibles.
 
 #### Scenario: Registro de intentos exitosos y rechazados
-- **GIVEN** un administrador que asigna un precio válido y otro intento con precio inválido
-- **WHEN** ambas operaciones finalizan
+- **GIVEN** un administrador que asigna un precio válido, revierte un ajuste masivo o realiza un intento inválido
+- **WHEN** las operaciones finalizan
 - **THEN** existe un registro de auditoría exitoso con valores anterior y nuevo y otro rechazado con el motivo
 
 ### Requirement: Notificaciones a pasajeros con reservas futuras por cambios de precio
-Ante un cambio de precio fijo o un ajuste porcentual masivo con cambios efectivos, el sistema DEBE invocar el enlace documentado de reservas futuras para notificar (in-app y correo) únicamente a pasajeros con reservas activas futuras (`RESERVADO` o `CONFIRMADO`) en las rutas afectadas, excluyendo usuarios sin reservas, reservas canceladas o expiradas, viajes realizados y administradores de cooperativa.
+Ante un cambio de precio fijo, un ajuste porcentual masivo o una reversión con cambios efectivos, el sistema SHALL invocar el enlace documentado de reservas futuras para notificar (in-app y correo) únicamente a pasajeros con reservas activas futuras (`RESERVADO` o `CONFIRMADO`) en las rutas afectadas, excluyendo usuarios sin reservas, reservas canceladas o expiradas, viajes realizados y administradores de cooperativa.
 
 #### Scenario: CA-113 Notificación por cambio de precio fijo (PENDIENTE)
 - **GIVEN** una ruta con pasajeros con reservas futuras vigentes y otros sin reservas o con viajes ya realizados
@@ -180,5 +180,23 @@ Ante un cambio de precio fijo o un ajuste porcentual masivo con cambios efectivo
 
 #### Scenario: Ejecución sin módulo de reservas implementado
 - **GIVEN** que aún no existe el módulo de reservas en el sistema
-- **WHEN** se cambia un precio fijo o se aplica un ajuste porcentual masivo
+- **WHEN** se cambia un precio fijo, se aplica un ajuste porcentual masivo o se confirma una reversión
 - **THEN** el guard documentado devuelve una lista vacía y la operación finaliza sin bloquearse ni crear notificaciones espurias
+
+### Requirement: Reversión parcial del último ajuste porcentual masivo con vista previa
+El sistema SHALL permitir revertir únicamente el último ajuste porcentual masivo no revertido de cada alcance (`GENERAL` para `ADMIN_GENERAL` y `COOPERATIVA` para `ADMIN_COOPERATIVA`). Antes de confirmar, MUST mostrar una vista previa indicando las rutas a restaurar a su precio previo y marcando como omitidas con aviso las rutas modificadas posteriormente o inactivas, impidiendo sobrescribir cambios manuales y bloqueando una segunda reversión de la misma operación.
+
+#### Scenario: CA-114.1 Revertir el último ajuste masivo omitiendo rutas modificadas posteriormente
+- **GIVEN** que existe un último ajuste porcentual masivo no revertido donde al menos una ruta fue modificada manualmente después del ajuste y otra conserva el precio dejado por el ajuste
+- **WHEN** el administrador abre la reversión del último ajuste masivo, revisa la vista previa y confirma
+- **THEN** la vista previa marca con aviso como omitida la ruta modificada posteriormente y muestra la restauración de la ruta elegible; al confirmar, restaura solo la ruta elegible en una transacción, inserta un historial tipo `REVERSION` sin borrar el historial previo, marca la operación como revertida y registra la auditoría
+
+#### Scenario: Impedir revertir dos veces el mismo ajuste masivo
+- **GIVEN** que el último ajuste porcentual masivo de un alcance ya fue revertido
+- **WHEN** el administrador consulta o intenta revertir nuevamente esa operación
+- **THEN** el sistema indica que no existe un ajuste masivo pendiente de reversión y rechaza cualquier intento repetido desde la API
+
+#### Scenario: Bloquear confirmación cuando todas las rutas fueron modificadas posteriormente
+- **GIVEN** un último ajuste masivo no revertido en el que todas las rutas afectadas tuvieron cambios posteriores de precio
+- **WHEN** el administrador genera la vista previa de reversión
+- **THEN** el sistema marca todas las rutas como omitidas con su motivo y deshabilita la confirmación sin persistir cambios

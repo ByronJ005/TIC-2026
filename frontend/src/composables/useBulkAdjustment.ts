@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import {
   getAdjustmentPercentageError,
   getPriceReasonError,
-  sanitizeSignedPercentageInput,
+  sanitizePositivePercentageInput,
 } from '@/lib/pricing-validators'
 import type { ApiError } from '@/services/api-client'
 import type {
@@ -39,7 +39,7 @@ export function useBulkAdjustment(scope: 'GENERAL' | 'COOPERATIVA') {
   )
 
   function handlePercentageInput(raw: string) {
-    percentage.value = sanitizeSignedPercentageInput(raw)
+    percentage.value = sanitizePositivePercentageInput(raw)
     if (percentageError.value) {
       percentageError.value = getAdjustmentPercentageError(percentage.value)
     }

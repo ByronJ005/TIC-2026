@@ -136,7 +136,7 @@ async function executeConfirmedAdjustment() {
                 :value="percentage"
                 type="text"
                 inputmode="decimal"
-                placeholder="Ej. 12 o -10"
+                placeholder="Ej. 10 o 12.5"
                 class="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 data-test="bulk-percentage-input"
                 @input="onPercentageInput"
@@ -153,7 +153,7 @@ async function executeConfirmedAdjustment() {
                 <span>Previsualizar</span>
               </Button>
             </div>
-            <p class="text-xs text-muted-foreground">Rango permitido: -50% a +200% (distinto de 0%).</p>
+            <p class="text-xs text-muted-foreground">Rango permitido: 1% a +200%.</p>
             <p
               v-if="percentageError"
               class="text-xs font-medium text-destructive"

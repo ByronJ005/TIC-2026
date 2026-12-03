@@ -14,6 +14,7 @@ from src.schemas.pricing_schemas import (
     CooperativaFareCreate,
     CooperativaFareStatusUpdate,
     PriceFixedRequest,
+    RollbackConfirmRequest,
 )
 from src.services.cooperativa_fare_service import CooperativaFareService
 from src.services.notification_service import NotificationService
@@ -269,7 +270,7 @@ def test_ca113_ca114_ca126_passenger_notifications_via_simulated_guard(db_sessio
         distance_km=Decimal("64.00"),
         estimated_time_minutes=85,
         current_price=Decimal("1.00"),
-        is_active=True,
+        is_active=False,
     )
     db_session.add_all([r_gen, r_spec, r_unchanged])
     db_session.commit()
@@ -308,18 +309,16 @@ def test_ca113_ca114_ca126_passenger_notifications_via_simulated_guard(db_sessio
     db_session.commit()
     fake_email.sent.clear()
 
-    # CA-114: Bulk adjustment (-1% leaves $1.00 unchanged after ceiling to $0.05; let's use +10% where all 3 change,
-    # or test -1% on $1.00 vs $1.75 -> $1.75 * 0.99 = 1.7325 -> $1.75 unchanged, $2.50 * 0.99 = 2.475 -> $2.50 unchanged!
-    # With -3%: $1.75 * 0.97 = 1.6975 -> $1.70 (CAMBIA), $2.50 * 0.97 = 2.425 -> $2.45 (CAMBIA), $1.00 * 0.97 = 0.97 -> $1.00 (SIN_CAMBIO)!)
+    # CA-114: Bulk adjustment (+10%: r_gen $1.75 -> $1.95, r_spec $2.50 -> $2.75, r_unchanged omitted because inactive)
     preview = pricing_service.preview_adjustment(
         scope=PricingScope("GENERAL"),
-        data=AdjustmentPreviewRequest(percentage=Decimal("-3")),
+        data=AdjustmentPreviewRequest(percentage=Decimal("10")),
         current_user=admin_gen,
     )
     pricing_service.confirm_adjustment(
         scope=PricingScope("GENERAL"),
         data=AdjustmentConfirmRequest(
-            percentage=Decimal("-3"),
+            percentage=Decimal("10"),
             operation_id=preview.operation_id,
             version=preview.version,
         ),
@@ -333,6 +332,36 @@ def test_ca113_ca114_ca126_passenger_notifications_via_simulated_guard(db_sessio
     assert notified_ids == {pasajero_futura_1.id, pasajero_futura_2.id}
     assert admin_coop.id not in notified_ids
     assert pasajero_sin_reserva.id not in notified_ids
+
+    # CA-114.1 + RN-15.8: Rollback notifies only passengers of restored routes (omitting manually edited routes)
+    pricing_service.set_fixed_price(
+        scope=PricingScope("COOPERATIVA", coop.id),
+        route_id=r_spec.id,
+        data=PriceFixedRequest(price=Decimal("3.00"), reason="Cambio posterior"),
+        current_user=admin_coop,
+    )
+    db_session.query(Notification).delete()
+    db_session.commit()
+    fake_email.sent.clear()
+
+    rb_prev = pricing_service.preview_rollback(
+        scope=PricingScope("GENERAL"),
+        current_user=admin_gen,
+    )
+    pricing_service.confirm_rollback(
+        scope=PricingScope("GENERAL"),
+        data=RollbackConfirmRequest(
+            target_operation_id=rb_prev.target_operation_id,
+            revert_operation_id=rb_prev.revert_operation_id,
+            version=rb_prev.version,
+            reason="Revertir ajuste",
+        ),
+        current_user=admin_gen,
+    )
+    # Only r_gen was restored ($1.95 -> $1.75), r_spec was omitted -> only pasajero_futura_1 notified
+    assert guard.queried_route_batches[-1] == [r_gen.id]
+    rb_notified = {n.user_id for n in db_session.query(Notification).all()}
+    assert rb_notified == {pasajero_futura_1.id}
 
     # CA-126: Deactivating a cooperative fare notifies passengers with future active reservations on that fare
     db_session.query(Notification).delete()

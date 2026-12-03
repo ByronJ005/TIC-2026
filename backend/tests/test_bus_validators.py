@@ -7,6 +7,8 @@ from src.core.buses import (
     BUS_STATUS_INACTIVO,
     BUS_TYPE_DOBLE_PISO,
     BUS_TYPE_ESTANDAR,
+    DOBLE_PISO_FIRST_FLOOR_MAX,
+    DOBLE_PISO_FIRST_FLOOR_MIN,
     DOBLE_PISO_MAX_SEATS,
     DOBLE_PISO_MIN_SEATS,
     ESTANDAR_MAX_SEATS,
@@ -78,7 +80,7 @@ class TestPlateValidation:
 
 
 class TestSeatStructureValidation:
-    @pytest.mark.parametrize("seats", [ESTANDAR_MIN_SEATS, 38, ESTANDAR_MAX_SEATS])
+    @pytest.mark.parametrize("seats", [ESTANDAR_MIN_SEATS, 42, ESTANDAR_MAX_SEATS])
     def test_estandar_valid_seat_range(self, seats):
         assert validate_seat_structure(BUS_TYPE_ESTANDAR, seats, None) == (seats, None)
 
@@ -89,15 +91,15 @@ class TestSeatStructureValidation:
 
     def test_estandar_rejects_first_floor_count(self):
         with pytest.raises(ValueError):
-            validate_seat_structure(BUS_TYPE_ESTANDAR, 40, 20)
+            validate_seat_structure(BUS_TYPE_ESTANDAR, 40, 12)
 
     @pytest.mark.parametrize(
         ("seats", "first_floor"),
         [
-            (DOBLE_PISO_MIN_SEATS, 1),
-            (DOBLE_PISO_MIN_SEATS, DOBLE_PISO_MIN_SEATS - 1),
-            (60, 20),
-            (DOBLE_PISO_MAX_SEATS, DOBLE_PISO_MAX_SEATS - 1),
+            (DOBLE_PISO_MIN_SEATS, DOBLE_PISO_FIRST_FLOOR_MIN),
+            (DOBLE_PISO_MIN_SEATS, DOBLE_PISO_FIRST_FLOOR_MAX),
+            (60, 14),
+            (DOBLE_PISO_MAX_SEATS, DOBLE_PISO_FIRST_FLOOR_MAX),
         ],
     )
     def test_doble_piso_valid_seat_range_and_distribution(self, seats, first_floor):
@@ -109,10 +111,10 @@ class TestSeatStructureValidation:
     @pytest.mark.parametrize("seats", [DOBLE_PISO_MIN_SEATS - 1, DOBLE_PISO_MAX_SEATS + 1])
     def test_doble_piso_rejects_seats_outside_range(self, seats):
         with pytest.raises(ValueError):
-            validate_seat_structure(BUS_TYPE_DOBLE_PISO, seats, 20)
+            validate_seat_structure(BUS_TYPE_DOBLE_PISO, seats, 14)
 
-    @pytest.mark.parametrize("first_floor", [None, 0, -1, 50, 51, True])
-    def test_doble_piso_requires_at_least_one_seat_per_floor(self, first_floor):
+    @pytest.mark.parametrize("first_floor", [None, 0, -1, 11, 17, 50, True])
+    def test_doble_piso_requires_first_floor_between_12_and_16(self, first_floor):
         with pytest.raises(ValueError):
             validate_seat_structure(BUS_TYPE_DOBLE_PISO, 50, first_floor)
 

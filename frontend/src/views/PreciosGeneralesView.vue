@@ -6,12 +6,14 @@ import {
   Loader2,
   Percent,
   RefreshCw,
+  RotateCcw,
   Search,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import BulkAdjustmentDialog from '@/components/precios/BulkAdjustmentDialog.vue'
 import PriceFixedDialog from '@/components/precios/PriceFixedDialog.vue'
 import PriceHistoryDialog from '@/components/precios/PriceHistoryDialog.vue'
+import RollbackAdjustmentDialog from '@/components/precios/RollbackAdjustmentDialog.vue'
 import RoutePriceTable from '@/components/precios/RoutePriceTable.vue'
 import TerminalParametersCard from '@/components/precios/TerminalParametersCard.vue'
 import { useRoutePrices } from '@/composables/useRoutePrices'
@@ -49,6 +51,7 @@ const isSavingPrice = ref(false)
 const priceSubmitError = ref<string | null>(null)
 
 const isBulkDialogOpen = ref(false)
+const isRollbackDialogOpen = ref(false)
 
 const isHistoryOpen = ref(false)
 const isHistoryLoading = ref(false)
@@ -132,7 +135,7 @@ function toggleCoopAccordion(coopId: number) {
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -142,6 +145,18 @@ function toggleCoopAccordion(coopId: number) {
         >
           <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': store.isLoading }" />
           <span>Actualizar</span>
+        </Button>
+
+        <Button
+          v-if="store.generalLastReversible.has_reversible"
+          variant="outline"
+          size="sm"
+          class="rounded-xl gap-2 cursor-pointer"
+          data-test="btn-open-rollback-general"
+          @click="isRollbackDialogOpen = true"
+        >
+          <RotateCcw class="w-4 h-4" />
+          <span>Cancelar ajuste masivo</span>
         </Button>
 
         <Button
@@ -317,6 +332,13 @@ function toggleCoopAccordion(coopId: number) {
       scope="GENERAL"
       @close="isBulkDialogOpen = false"
       @applied="handleBulkApplied"
+    />
+
+    <RollbackAdjustmentDialog
+      :is-open="isRollbackDialogOpen"
+      scope="GENERAL"
+      @close="isRollbackDialogOpen = false"
+      @reverted="handleBulkApplied"
     />
 
     <PriceHistoryDialog

@@ -267,7 +267,7 @@ def test_full_api_lifecycle_batch_filters_status_seats_and_validation_audit(
                     "bus_number": 100,
                     "plate": "pba-1000",
                     "bus_type": "ESTANDAR",
-                    "seat_count": 32,
+                    "seat_count": 42,
                     "brand": "Hino",
                     "manufacture_year": 2021,
                 },
@@ -336,12 +336,12 @@ def test_full_api_lifecycle_batch_filters_status_seats_and_validation_audit(
             "brand": "Hino AK",
             "manufacture_year": 2022,
             "bus_type": "ESTANDAR",
-            "seat_count": 30,
+            "seat_count": 40,
         },
     )
     assert edited.status_code == 200
     assert edited.json()["status"] == "INACTIVO"
-    assert edited.json()["seat_count"] == 30
+    assert edited.json()["seat_count"] == 40
 
     react = client.patch(
         f"/api/v1/buses/{bus_100['id']}/estado",
@@ -362,4 +362,4 @@ def test_full_api_lifecycle_batch_filters_status_seats_and_validation_audit(
 
     seat_map = client.get(f"/api/v1/buses/{bus_100['id']}/asientos", headers=headers_a)
     assert seat_map.status_code == 200
-    assert seat_map.json()["active_seats_count"] == 29
+    assert seat_map.json()["active_seats_count"] == 39

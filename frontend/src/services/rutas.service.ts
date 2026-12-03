@@ -35,6 +35,10 @@ export interface RouteDetail extends Route {
   stops: RouteStop[]
   has_associations: boolean
   cooperativa_name?: string | null
+  return_route_created?: boolean
+  return_route_skipped_existing?: boolean
+  return_route_id?: number | null
+  message?: string | null
 }
 
 export interface RoutePaginationResponse {
@@ -69,6 +73,7 @@ export interface RouteCreatePayload {
   estimated_time_minutes: number
   description?: string | null
   stops?: RouteStopInput[]
+  create_return_route?: boolean
 }
 
 export interface RouteUpdatePayload {

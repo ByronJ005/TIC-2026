@@ -55,7 +55,7 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
             "bus_number": 1,
             "plate": "laa-1234",
             "bus_type": "ESTANDAR",
-            "seat_count": 30,
+            "seat_count": 40,
             "brand": "Hino",
             "manufacture_year": 2024,
         },
@@ -64,7 +64,7 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
     bus_1 = r_127.json()
     assert bus_1["status"] == "EN_SERVICIO"
     assert bus_1["plate"] == "LAA-1234"
-    assert bus_1["active_seats_count"] == 30
+    assert bus_1["active_seats_count"] == 40
 
     # Same bus_number in another cooperative succeeds
     r_other_1 = client.post(
@@ -85,7 +85,7 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
         client.post(
             "/api/v1/buses",
             headers=h_main,
-            json={"bus_number": 1, "plate": "LAA-8888", "bus_type": "ESTANDAR", "seat_count": 35},
+            json={"bus_number": 1, "plate": "LAA-8888", "bus_type": "ESTANDAR", "seat_count": 42},
         ).status_code
         == 409
     )
@@ -93,7 +93,7 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
         client.post(
             "/api/v1/buses",
             headers=h_other,
-            json={"bus_number": 2, "plate": "LAA-1234", "bus_type": "ESTANDAR", "seat_count": 35},
+            json={"bus_number": 2, "plate": "LAA-1234", "bus_type": "ESTANDAR", "seat_count": 42},
         ).status_code
         == 409
     )
@@ -101,7 +101,7 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
         client.post(
             "/api/v1/buses",
             headers=h_main,
-            json={"bus_number": 2, "plate": "BAD", "bus_type": "ESTANDAR", "seat_count": 35},
+            json={"bus_number": 2, "plate": "BAD", "bus_type": "ESTANDAR", "seat_count": 42},
         ).status_code
         == 422
     )
@@ -114,7 +114,7 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
                 "plate": "LAA-2222",
                 "bus_type": "DOBLE_PISO",
                 "seat_count": 50,
-                "first_floor_seat_count": 50,
+                "first_floor_seat_count": 18,
             },
         ).status_code
         == 422
@@ -127,8 +127,8 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
         json={
             "initial_bus_number": 999,
             "items": [
-                {"bus_number": 999, "plate": "GBA-1001", "bus_type": "ESTANDAR", "seat_count": 35},
-                {"bus_number": 1000, "plate": "GBA-1002", "bus_type": "ESTANDAR", "seat_count": 35},
+                {"bus_number": 999, "plate": "GBA-1001", "bus_type": "ESTANDAR", "seat_count": 42},
+                {"bus_number": 1000, "plate": "GBA-1002", "bus_type": "ESTANDAR", "seat_count": 42},
             ],
         },
     )
@@ -140,8 +140,8 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
         json={
             "initial_bus_number": 10,
             "items": [
-                {"bus_number": 10, "plate": "GBA-1010", "bus_type": "ESTANDAR", "seat_count": 35},
-                {"bus_number": 11, "plate": "LAA-1234", "bus_type": "ESTANDAR", "seat_count": 35},
+                {"bus_number": 10, "plate": "GBA-1010", "bus_type": "ESTANDAR", "seat_count": 42},
+                {"bus_number": 11, "plate": "LAA-1234", "bus_type": "ESTANDAR", "seat_count": 42},
             ],
         },
     )
@@ -155,13 +155,13 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
         json={
             "initial_bus_number": 10,
             "items": [
-                {"bus_number": 10, "plate": "GBA-1010", "bus_type": "ESTANDAR", "seat_count": 35},
+                {"bus_number": 10, "plate": "GBA-1010", "bus_type": "ESTANDAR", "seat_count": 42},
                 {
                     "bus_number": 11,
                     "plate": "GBA-1011",
                     "bus_type": "DOBLE_PISO",
                     "seat_count": 48,
-                    "first_floor_seat_count": 14,
+                    "first_floor_seat_count": 12,
                 },
             ],
         },
@@ -197,7 +197,7 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
             "brand": "Mercedes-Benz",
             "manufacture_year": 2025,
             "bus_type": "ESTANDAR",
-            "seat_count": 30,
+            "seat_count": 40,
         },
     )
     assert r_131.status_code == 200
@@ -220,10 +220,10 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
     # CA-137, CA-138, CA-139: Croquis, toggle seat, and enforce minimum 10 active seats
     r_137 = client.get(f"/api/v1/buses/{bus_1['id']}/asientos", headers=h_main)
     assert r_137.status_code == 200
-    assert r_137.json()["active_seats_count"] == 30
+    assert r_137.json()["active_seats_count"] == 40
 
-    # Deactivate 20 seats (#11..#30), leaving 10 active (#1..#10)
-    for num in range(11, 31):
+    # Deactivate 30 seats (#11..#40), leaving 10 active (#1..#10)
+    for num in range(11, 41):
         res_off = client.patch(
             f"/api/v1/buses/{bus_1['id']}/asientos/{num}",
             headers=h_main,
@@ -251,7 +251,7 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
 
     # CA-140: Structure change from Editar Bus preserves seat states & updates floor
     client.patch(
-        f"/api/v1/buses/{bus_11_id}/asientos/18",
+        f"/api/v1/buses/{bus_11_id}/asientos/15",
         headers=h_main,
         json={"is_active": False},
     )
@@ -263,14 +263,14 @@ def test_submodule07_complete_acceptance_criteria_walkthrough(client, db_session
             "plate": "GBA-1011",
             "bus_type": "DOBLE_PISO",
             "seat_count": 50,
-            "first_floor_seat_count": 20,
+            "first_floor_seat_count": 16,
         },
     )
     assert r_140.status_code == 200
     seats_11 = client.get(f"/api/v1/buses/{bus_11_id}/asientos", headers=h_main).json()["seats"]
-    seat_18 = next(s for s in seats_11 if s["seat_number"] == 18)
-    assert seat_18["is_active"] is False
-    assert seat_18["floor"] == 1
+    seat_15 = next(s for s in seats_11 if s["seat_number"] == 15)
+    assert seat_15["is_active"] is False
+    assert seat_15["floor"] == 1
 
     # CA-141 (simulated guard): Structural lock when historical trip exists
     app.dependency_overrides[get_trip_guard] = lambda: FakeBusGuard(has_history=True)
