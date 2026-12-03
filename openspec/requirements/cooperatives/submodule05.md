@@ -3,6 +3,8 @@
 **Módulo:** Cooperativas  
 **Submódulo:** 05 - Gestión de Rutas (Rutas Generales, Rutas de Cooperativa) y Notificaciones   
 
+> **Nota sobre numeración:** Los criterios de aceptación con nomenclatura decimal (por ejemplo, `CA-84.1`, `CA-84.2`) corresponden a criterios nuevos incorporados tras aplicar correcciones y ajustes posteriores, manteniendo intacta la numeración original del resto del documento.
+
 ---
 
 ## RF-12: Gestión de Rutas Generales
@@ -42,13 +44,19 @@
   1. **Rutas generales:** listado con filtros (origen, destino, estado), creación, edición y activación/desactivación.
   2. **Rutas específicas de cooperativas:** se muestran debajo de las generales, agrupadas en secciones por cooperativa, en modo solo lectura. Cada ruta dispone de un botón para ver su detalle completo (paradas, tiempo y distancia) en un modal de solo lectura.
 * **RN-12.13 (Auditoría):** La creación, edición, activación y desactivación de rutas se registra en la auditoría (usuario, fecha/hora, acción, módulo, entidad afectada, resultado).
+* **RN-12.14 (Creación Automática de Ruta de Retorno):**
+  * Al registrar una nueva ruta general, el formulario incluye la opción **"Crear también la ruta de retorno (Destino - Origen)"**, marcada por defecto.
+  * Cuando está marcada, el sistema crea automáticamente en la misma petición la ruta principal y la ruta de retorno intercambiando Origen y Destino, regenerando el prefijo del nombre (`Destino - Origen`), manteniendo distancia, tiempo estimado, texto adicional del nombre y descripción, e invirtiendo el orden secuencial de las paradas intermedias si existen.
+  * Si ya existe una ruta general con la misma combinación de Origen, Destino y Distancia correspondiente al retorno, el sistema registra únicamente la ruta principal sin duplicar la de retorno y muestra el mensaje informativo: **"Ruta registrada. La ruta de retorno ya existía"**.
+  * Si el administrador desmarca la opción (por ejemplo, cuando el retorno sigue una vía distinta), se registra únicamente la ruta ingresada.
+  * Una vez creadas, la ruta principal y la ruta de retorno son completamente independientes entre sí (editar, asignar precio o desactivar una no afecta a la otra). Ambas creaciones se registran en la auditoría.
 
 ### Criterios de Aceptación (Escenarios BDD)
 
-**CA-65: Registrar ruta general con datos válidos**
+**CA-65: Registrar ruta general con datos válidos y generar automáticamente su ruta de retorno**
 * **Dado** que el Administrador se encuentra en el submódulo "Rutas" y pulsa "Nueva ruta general".
-* **Cuando** selecciona un Origen y un Destino distintos, deja vacío el campo de texto adicional del nombre, ingresa una distancia mayor a 0, un tiempo estimado mayor a 0, mantiene marcada la opción "Solo las de origen y destino", agrega una descripción y confirma el registro.
-* **Entonces** el sistema registra la ruta en estado "Activa", muestra el mensaje "Ruta registrada exitosamente" y la añade al listado de rutas generales.
+* **Cuando** selecciona un Origen y un Destino distintos, deja vacío el campo de texto adicional del nombre, ingresa una distancia mayor a 0, un tiempo estimado mayor a 0, mantiene marcada la opción "Solo las de origen y destino" y la opción por defecto "Crear también la ruta de retorno" (sin que exista previamente la ruta de retorno), agrega una descripción y confirma el registro.
+* **Entonces** el sistema registra en la misma petición la ruta principal y automáticamente su ruta de retorno (intercambiando Origen y Destino y conservando distancia, tiempo, texto adicional y descripción) ambas en estado "Activa" e independientes entre sí, muestra el mensaje de confirmación y las añade al listado de rutas generales.
 
 **CA-66: Generar el nombre de la ruta con prefijo no editable y texto adicional**
 * **Dado** que el Administrador se encuentra en el formulario de registro de una ruta general.
@@ -78,7 +86,7 @@
 **CA-71: Registrar paradas intermedias en orden secuencial**
 * **Dado** que el Administrador se encuentra registrando una nueva ruta y desmarca la opción "Solo las de origen y destino".
 * **Cuando** busca y agrega varias localidades intermedias definiendo manualmente su orden y confirma el registro.
-* **Entonces** el sistema guarda las paradas con su número de orden consecutivo y las muestra en ese mismo orden en el detalle de la ruta.
+* **Entonces** el sistema guarda las paradas con su número de orden consecutivo y las muestra en ese mismo orden en el detalle de la ruta; si además se mantuvo marcada la opción de crear ruta de retorno, esta guarda las mismas paradas intermedias en orden inverso.
 
 **CA-72: Exigir al menos una parada cuando se desmarca la opción por defecto**
 * **Dado** que el Administrador se encuentra en el formulario de una ruta y desmarca la opción "Solo las de origen y destino" sin agregar ninguna parada intermedia.
@@ -115,7 +123,7 @@
 * **Cuando** modifica cualquier campo (incluyendo Origen y Destino) con datos válidos y confirma los cambios.
 * **Entonces** el sistema actualiza la ruta, regenera el prefijo del nombre si cambió el Origen o el Destino y muestra el mensaje "Ruta actualizada exitosamente".
 
-**CA-79: Restringir la edición de Origen y Destino en una ruta con asociaciones (PENDIENTE)**
+**CA-79: Restringir la edición de Origen y Destino en una ruta con asociaciones**
 * **Dado** que el Administrador abre el formulario de edición de una ruta general que tiene cooperativas o turnos asociados.
 * **Cuando** visualiza los campos del formulario.
 * **Entonces** el sistema presenta los campos Origen y Destino en modo deshabilitado (solo lectura), permite modificar el resto de los campos informativos y, al guardar, muestra el mensaje "Ruta actualizada exitosamente".
@@ -138,12 +146,22 @@
 **CA-83: Filtrar el listado de rutas generales**
 * **Dado** que el Administrador se encuentra en el listado de rutas generales.
 * **Cuando** aplica filtros por origen, destino o estado.
-* **Entonces** el sistema muestra únicamente las rutas que cumplen con los criterios seleccionados y un mensaje informativo: "No se encontraron rutas generales que coincidan con los criterios".
+* **Entonces** el sistema muestra únicamente las rutas que cumplen con los criterios seleccionados y un mensaje informativo: "No se encontraron rutas generales que coincidan con los criterios". 
 
 **CA-84: Visualizar las rutas específicas de cada cooperativa en modo solo lectura**
 * **Dado** que el Administrador se encuentra en el submódulo "Rutas".
 * **Cuando** desplaza la vista por debajo del listado de rutas generales.
 * **Entonces** el sistema muestra las rutas específicas agrupadas en una sección por cooperativa, sin ofrecer acciones de edición, activación ni desactivación sobre ellas.
+
+**CA-84.1: Registrar una ruta sin generar ruta de retorno (opción desmarcada)**
+* **Dado** que el Administrador (General o de Cooperativa) se encuentra en el formulario de registro de una nueva ruta.
+* **Cuando** completa los datos válidos, desmarca la opción "Crear también la ruta de retorno" (por ejemplo, cuando el retorno sigue una vía distinta) y confirma el registro.
+* **Entonces** el sistema registra únicamente la ruta ingresada en estado "Activa", sin crear una ruta de retorno, muestra el mensaje "Ruta registrada exitosamente" y la añade al listado correspondiente.
+
+**CA-84.2: Omitir la creación de la ruta de retorno cuando ya existe**
+* **Dado** que ya existe registrada una ruta con determinado Origen, Destino y Distancia en el mismo alcance (general o de la misma cooperativa).
+* **Cuando** el Administrador registra la ruta en sentido inverso con la misma distancia manteniendo marcada la opción "Crear también la ruta de retorno" y confirma el registro.
+* **Entonces** el sistema registra únicamente la ruta principal sin duplicar la ruta de retorno ya existente, muestra el mensaje informativo "Ruta registrada. La ruta de retorno ya existía" y registra la operación en la auditoría.
 
 ---
 
@@ -165,7 +183,7 @@
   * No existe la acción de eliminar o desvincular; se utiliza el interruptor Activa/Inactiva para dejar de ofrecer la ruta.
   * Una ruta general adoptada solo puede reactivarse si la ruta general sigue activa.
 * **RN-13.5 (Rutas Específicas de la Cooperativa):**
-  * Se registran con los mismos campos, formatos y validaciones de la ruta general definidos en RN-12.2 a RN-12.8 (nombre con prefijo no editable, distancia en km, tiempo en horas y minutos, paradas intermedias secuenciales, Origen distinto del Destino).
+  * Se registran con los mismos campos, formatos y validaciones de la ruta general definidos en RN-12.2 a RN-12.8 y RN-12.14 (nombre con prefijo no editable, distancia en km, tiempo en horas y minutos, paradas intermedias secuenciales, Origen distinto del Destino y creación automática de la ruta de retorno con opción marcada por defecto, paradas en orden inverso, omisión sin duplicar si ya existe en la misma cooperativa con el mensaje `"Ruta registrada. La ruta de retorno ya existía"` e independencia posterior).
   * El catálogo de localidades es accesible para el administrador de cooperativa bajo las mismas reglas de RN-12.3.
   * Solo son visibles para su cooperativa y, en modo solo lectura, para el `ADMIN_GENERAL`.
   * No incluyen precio; este se define en un submódulo posterior.
@@ -216,8 +234,8 @@
 
 **CA-92: Registrar una ruta específica con datos válidos**
 * **Dado** que el Administrador de cooperativa se encuentra en la sección "Mis rutas" y pulsa "Nueva ruta".
-* **Cuando** selecciona un Origen y un Destino distintos, ingresa distancia mayor a 0, tiempo estimado válido, define sus localidades y confirma el registro.
-* **Entonces** el sistema registra la ruta en estado "Activa" asociada a su cooperativa, muestra el mensaje "Ruta registrada exitosamente" y la añade a la sección "Mis rutas".
+* **Cuando** selecciona un Origen y un Destino distintos, ingresa distancia mayor a 0, tiempo estimado válido, define sus localidades, mantiene marcada la opción "Crear también la ruta de retorno" y confirma el registro (sin que exista previamente la ruta de retorno en su cooperativa).
+* **Entonces** el sistema registra en la misma petición la ruta específica y automáticamente su ruta de retorno (con Origen y Destino invertidos, misma distancia, tiempo, texto adicional, descripción y paradas en orden inverso si existen) ambas en estado "Activa" e independientes entre sí asociadas a su cooperativa, muestra el mensaje de confirmación y las añade a la sección "Mis rutas".
 
 **CA-93: Permitir rutas similares entre cooperativas distintas**
 * **Dado** que otra cooperativa ya registró una ruta específica.
@@ -303,3 +321,4 @@
 * Rechazo de modificaciones sobre rutas generales adoptadas por parte de `ADMIN_COOPERATIVA` (RN-13.2).
 * Unicidad de localidades en el catálogo sin distinguir mayúsculas de minúsculas ni espacios sobrantes (RN-12.3).
 * Aislamiento de notificaciones: un usuario no puede consultar ni modificar las de otro (RN-14.6).
+* Creación automática de ruta de retorno en rutas generales y específicas: intercambio de Origen y Destino, conservación de distancia/tiempo/sufijo/descripción, inversión del orden de paradas intermedias, omisión sin duplicar cuando ya existe en el mismo alcance, respeto de la opción desmarcada e independencia posterior entre ambas rutas (RN-12.14, RN-13.5).

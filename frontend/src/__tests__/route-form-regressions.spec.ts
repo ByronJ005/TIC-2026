@@ -55,6 +55,7 @@ describe('Route form regression coverage', () => {
     expect(wrapper.emitted('submit')).toEqual([[{
       origin_id: 1, destination_id: 2, distance_km: 36.5,
       estimated_time_minutes: 75, name_suffix: null, description: null, stops: [],
+      create_return_route: true,
     }]])
   })
 

@@ -144,6 +144,87 @@ class RoutePriceRepository:
             is not None
         )
 
+    def revert_operation_exists(self, revert_operation_id: str) -> bool:
+        return (
+            self.db.query(PriceAdjustmentOperation.id)
+            .filter(PriceAdjustmentOperation.revert_operation_id == revert_operation_id)
+            .first()
+            is not None
+        )
+
+    def get_latest_operation_for_scope(
+        self,
+        scope: str,
+        cooperativa_id: Optional[int] = None,
+        for_update: bool = False,
+    ) -> Optional[PriceAdjustmentOperation]:
+        q = self.db.query(PriceAdjustmentOperation).filter(
+            PriceAdjustmentOperation.scope == scope
+        )
+        if cooperativa_id is None:
+            q = q.filter(PriceAdjustmentOperation.cooperativa_id.is_(None))
+        else:
+            q = q.filter(PriceAdjustmentOperation.cooperativa_id == cooperativa_id)
+
+        q = q.order_by(
+            PriceAdjustmentOperation.created_at.desc(),
+            PriceAdjustmentOperation.id.desc(),
+        )
+        if for_update:
+            q = q.with_for_update()
+        return q.first()
+
+    def list_operation_history_entries(self, operation_id: str) -> List[RoutePriceHistory]:
+        return (
+            self.db.query(RoutePriceHistory)
+            .filter(RoutePriceHistory.operation_id == operation_id)
+            .order_by(RoutePriceHistory.route_id.asc(), RoutePriceHistory.id.asc())
+            .all()
+        )
+
+    def get_routes_by_ids(
+        self,
+        route_ids: List[int],
+        for_update: bool = False,
+    ) -> List[Route]:
+        if not route_ids:
+            return []
+        q = (
+            self.db.query(Route)
+            .options(
+                selectinload(Route.origin),
+                selectinload(Route.destination),
+                selectinload(Route.cooperativa),
+            )
+            .filter(Route.id.in_(route_ids))
+            .order_by(Route.id.asc())
+        )
+        if for_update:
+            q = q.with_for_update()
+        return q.all()
+
+    def get_latest_history_by_route_ids(
+        self,
+        route_ids: List[int],
+    ) -> Dict[int, RoutePriceHistory]:
+        if not route_ids:
+            return {}
+        entries = (
+            self.db.query(RoutePriceHistory)
+            .filter(RoutePriceHistory.route_id.in_(route_ids))
+            .order_by(
+                RoutePriceHistory.route_id.asc(),
+                RoutePriceHistory.created_at.desc(),
+                RoutePriceHistory.id.desc(),
+            )
+            .all()
+        )
+        latest_by_route: Dict[int, RoutePriceHistory] = {}
+        for entry in entries:
+            if entry.route_id not in latest_by_route:
+                latest_by_route[entry.route_id] = entry
+        return latest_by_route
+
     def add_history(self, entry: RoutePriceHistory) -> None:
         self.db.add(entry)
 

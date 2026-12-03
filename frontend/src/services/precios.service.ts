@@ -95,12 +95,72 @@ export interface AdjustmentConfirmResponse {
   message: string
 }
 
+export type RollbackRowStatus =
+  | 'RESTAURA'
+  | 'OMITIDA_MODIFICADA'
+  | 'OMITIDA_INACTIVA'
+  | 'OMITIDA_COOPERATIVA_INACTIVA'
+
+export interface LastReversibleOperation {
+  has_reversible: boolean
+  operation_id?: string | null
+  percentage?: string | number | null
+  affected_routes?: number | null
+  reason?: string | null
+  created_by_name?: string | null
+  created_at?: string | null
+}
+
+export interface RollbackPreviewRow {
+  route_id: number
+  route_name: string
+  scope_label?: string
+  cooperativa_id?: number | null
+  cooperativa_name?: string | null
+  origin_name?: string | null
+  destination_name?: string | null
+  current_price: string | number | null
+  adjusted_price: string | number
+  restored_price: string | number
+  status: RollbackRowStatus
+  omission_message?: string | null
+}
+
+export interface RollbackPreviewResponse {
+  target_operation_id: string
+  revert_operation_id: string
+  version: string
+  original_percentage: string | number
+  original_created_at: string
+  original_reason?: string | null
+  rows: RollbackPreviewRow[]
+  restorable_count: number
+  omitted_modified_count: number
+  omitted_inactive_count: number
+  can_confirm: boolean
+}
+
+export interface RollbackConfirmPayload {
+  target_operation_id: string
+  revert_operation_id: string
+  version: string
+  reason?: string | null
+}
+
+export interface RollbackConfirmResponse {
+  target_operation_id: string
+  revert_operation_id: string
+  restored_count: number
+  omitted_count: number
+  message: string
+}
+
 export interface PriceHistoryItem {
   id: number
   route_id: number
   previous_price: string | number | null
   new_price: string | number
-  change_type: 'FIJO' | 'PORCENTAJE'
+  change_type: 'FIJO' | 'PORCENTAJE' | 'REVERSION'
   percentage?: string | number | null
   reason?: string | null
   operation_id?: string | null
@@ -166,6 +226,29 @@ export async function confirmGeneralAdjustment(
   return apiClient<AdjustmentConfirmResponse>('/precios-generales/ajuste/confirmar', 'POST', {
     body: payload,
   })
+}
+
+export async function getGeneralLastReversibleAdjustment(): Promise<LastReversibleOperation> {
+  return apiClient<LastReversibleOperation>('/precios-generales/ajuste/ultimo-reversible', 'GET')
+}
+
+export async function previewGeneralRollback(): Promise<RollbackPreviewResponse> {
+  return apiClient<RollbackPreviewResponse>(
+    '/precios-generales/ajuste/reversion/vista-previa',
+    'POST',
+  )
+}
+
+export async function confirmGeneralRollback(
+  payload: RollbackConfirmPayload,
+): Promise<RollbackConfirmResponse> {
+  return apiClient<RollbackConfirmResponse>(
+    '/precios-generales/ajuste/reversion/confirmar',
+    'POST',
+    {
+      body: payload,
+    },
+  )
 }
 
 export async function getGeneralRoutePriceHistory(routeId: number): Promise<PriceHistoryResponse> {
@@ -244,4 +327,27 @@ export async function confirmCooperativaAdjustment(
   return apiClient<AdjustmentConfirmResponse>('/precios-cooperativa/ajuste/confirmar', 'POST', {
     body: payload,
   })
+}
+
+export async function getCooperativaLastReversibleAdjustment(): Promise<LastReversibleOperation> {
+  return apiClient<LastReversibleOperation>('/precios-cooperativa/ajuste/ultimo-reversible', 'GET')
+}
+
+export async function previewCooperativaRollback(): Promise<RollbackPreviewResponse> {
+  return apiClient<RollbackPreviewResponse>(
+    '/precios-cooperativa/ajuste/reversion/vista-previa',
+    'POST',
+  )
+}
+
+export async function confirmCooperativaRollback(
+  payload: RollbackConfirmPayload,
+): Promise<RollbackConfirmResponse> {
+  return apiClient<RollbackConfirmResponse>(
+    '/precios-cooperativa/ajuste/reversion/confirmar',
+    'POST',
+    {
+      body: payload,
+    },
+  )
 }

@@ -122,6 +122,38 @@ describe('Route Form Composable (useRouteForm)', () => {
     expect(form.stops.value).toEqual([
       { locality_id: 6, locality_name: 'Riobamba', stop_order: 1 },
     ])
+
+    // Default createReturnRoute is true in creation mode
+    form.originId.value = 1
+    form.destinationId.value = 2
+    form.distanceKm.value = '650'
+    form.hours.value = '8'
+    form.minutes.value = '0'
+    expect(form.createReturnRoute.value).toBe(true)
+    expect(form.buildPayload().create_return_route).toBe(true)
+
+    form.createReturnRoute.value = false
+    expect(form.buildPayload().create_return_route).toBe(false)
+
+    // In edit mode, create_return_route is omitted from payload
+    form.populateFromRoute({
+      id: 10,
+      cooperativa_id: null,
+      origin_id: 1,
+      destination_id: 2,
+      origin_name: 'Loja',
+      destination_name: 'Quito',
+      name: 'Loja - Quito',
+      distance_km: '650.00',
+      estimated_time_minutes: 480,
+      is_active: true,
+      stops: [],
+      has_associations: false,
+      created_at: '',
+      updated_at: '',
+    })
+    expect(form.isEditMode.value).toBe(true)
+    expect(form.buildPayload().create_return_route).toBeUndefined()
   })
 })
 
@@ -178,5 +210,37 @@ describe('Rutas Store inactive cooperative handling (CA-97)', () => {
     await store.fetchCoopSpecificRoutes()
     expect(store.isCooperativeInactive).toBe(true)
     expect(store.error).toBeNull()
+  })
+
+  it('displays backend return-route skip notice when return route already existed (CA-84.2)', async () => {
+    setActivePinia(createPinia())
+    const store = useRutasStore()
+    vi.spyOn(routesApi, 'createGeneralRoute').mockResolvedValue({
+      id: 11,
+      cooperativa_id: null,
+      origin_id: 1,
+      destination_id: 2,
+      name: 'Loja - Catamayo',
+      distance_km: '36.00',
+      estimated_time_minutes: 45,
+      is_active: true,
+      stops: [],
+      has_associations: false,
+      return_route_created: false,
+      return_route_skipped_existing: true,
+      return_route_id: null,
+      message: 'Ruta registrada. La ruta de retorno ya existía',
+      created_at: '',
+      updated_at: '',
+    })
+
+    await store.createGeneralRoute({
+      origin_id: 1,
+      destination_id: 2,
+      distance_km: 36,
+      estimated_time_minutes: 45,
+      create_return_route: true,
+    })
+    expect(store.feedbackMessage).toBe('Ruta registrada. La ruta de retorno ya existía')
   })
 })

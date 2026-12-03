@@ -16,8 +16,12 @@ from src.schemas.pricing_schemas import (
     AdjustmentPreviewRequest,
     AdjustmentPreviewResponse,
     CooperativaPricingContextResponse,
+    LastReversibleOperationResponse,
     PriceFixedRequest,
     PriceHistoryResponse,
+    RollbackConfirmRequest,
+    RollbackConfirmResponse,
+    RollbackPreviewResponse,
     RoutePriceItemResponse,
 )
 from src.services.route_pricing_service import PricingScope, RoutePricingService
@@ -180,6 +184,59 @@ def confirm_cooperativa_routes_adjustment(
 ) -> AdjustmentConfirmResponse:
     scope = PricingScope(scope_type="COOPERATIVA", cooperativa_id=current_user.cooperativa_id)
     return service.confirm_adjustment(
+        scope=scope,
+        data=data,
+        current_user=current_user,
+    )
+
+
+@router.get(
+    "/ajuste/ultimo-reversible",
+    response_model=LastReversibleOperationResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Consultar si existe un último ajuste masivo de la cooperativa pendiente de reversión",
+)
+def get_cooperativa_last_reversible_adjustment(
+    current_user: User = Depends(require_role("ADMIN_COOPERATIVA")),
+    member_user: User = Depends(require_cooperativa_member),
+    service: RoutePricingService = Depends(get_pricing_service),
+) -> LastReversibleOperationResponse:
+    scope = PricingScope(scope_type="COOPERATIVA", cooperativa_id=current_user.cooperativa_id)
+    return service.get_last_reversible_adjustment(scope=scope)
+
+
+@router.post(
+    "/ajuste/reversion/vista-previa",
+    response_model=RollbackPreviewResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Generar vista previa de reversión del último ajuste masivo propio",
+)
+def preview_cooperativa_routes_rollback(
+    current_user: User = Depends(require_role("ADMIN_COOPERATIVA")),
+    active_user: User = Depends(require_active_cooperativa),
+    service: RoutePricingService = Depends(get_pricing_service),
+) -> RollbackPreviewResponse:
+    scope = PricingScope(scope_type="COOPERATIVA", cooperativa_id=current_user.cooperativa_id)
+    return service.preview_rollback(
+        scope=scope,
+        current_user=current_user,
+    )
+
+
+@router.post(
+    "/ajuste/reversion/confirmar",
+    response_model=RollbackConfirmResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Confirmar reversión del último ajuste masivo propio",
+)
+def confirm_cooperativa_routes_rollback(
+    data: RollbackConfirmRequest,
+    current_user: User = Depends(require_role("ADMIN_COOPERATIVA")),
+    active_user: User = Depends(require_active_cooperativa),
+    service: RoutePricingService = Depends(get_pricing_service),
+) -> RollbackConfirmResponse:
+    scope = PricingScope(scope_type="COOPERATIVA", cooperativa_id=current_user.cooperativa_id)
+    return service.confirm_rollback(
         scope=scope,
         data=data,
         current_user=current_user,

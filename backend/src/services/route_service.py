@@ -85,7 +85,17 @@ class RouteService:
                 detail=ERROR_ROUTE_DUPLICATED,
             )
 
-        # 3. Build route model
+        # 3. Validate intermediate stops before persisting any route
+        sorted_stops = sorted(data.stops, key=lambda s: s.stop_order) if data.stops else []
+        for s in sorted_stops:
+            stop_loc = self.locality_repo.get_by_id(s.locality_id)
+            if not stop_loc:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"La parada con ID {s.locality_id} no existe",
+                )
+
+        # 4. Build and persist main route
         full_name = self._resolve_route_name(origin.name, dest.name, data.name_suffix)
         new_route = Route(
             cooperativa_id=None,
@@ -100,22 +110,14 @@ class RouteService:
         )
         created = self.repository.create(new_route)
 
-        # 4. Handle stops
-        stops_to_save = []
-        if data.stops:
-            for s in data.stops:
-                stop_loc = self.locality_repo.get_by_id(s.locality_id)
-                if not stop_loc:
-                    raise HTTPException(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        detail=f"La parada con ID {s.locality_id} no existe",
-                    )
-                stops_to_save.append(
-                    RouteStop(locality_id=s.locality_id, stop_order=s.stop_order)
-                )
+        if sorted_stops:
+            stops_to_save = [
+                RouteStop(locality_id=s.locality_id, stop_order=s.stop_order)
+                for s in sorted_stops
+            ]
             self.repository.replace_stops(created.id, stops_to_save)
 
-        # 5. Audit
+        # 5. Audit main route
         self.audit_service.record(
             user_id=current_user.id,
             action="CREATE_ROUTE",
@@ -126,7 +128,65 @@ class RouteService:
             details=f"Ruta general '{created.name}' creada exitosamente",
         )
 
-        return self.get_route_detail(created.id)
+        # 6. Optional synchronous return route creation
+        return_route_created = False
+        return_route_skipped_existing = False
+        return_route_id: Optional[int] = None
+        response_message = "Ruta registrada exitosamente"
+
+        if data.create_return_route:
+            return_exists = self.repository.exists_route(
+                origin_id=data.destination_id,
+                destination_id=data.origin_id,
+                distance_km=data.distance_km,
+                cooperativa_id=None,
+            )
+            if return_exists:
+                return_route_skipped_existing = True
+                response_message = "Ruta registrada. La ruta de retorno ya existía"
+            else:
+                return_full_name = self._resolve_route_name(
+                    dest.name, origin.name, data.name_suffix
+                )
+                return_route = Route(
+                    cooperativa_id=None,
+                    origin_id=data.destination_id,
+                    destination_id=data.origin_id,
+                    name=return_full_name,
+                    name_suffix=data.name_suffix,
+                    distance_km=data.distance_km,
+                    estimated_time_minutes=data.estimated_time_minutes,
+                    description=data.description,
+                    is_active=True,
+                )
+                return_created = self.repository.create(return_route)
+
+                if sorted_stops:
+                    reversed_stops = [
+                        RouteStop(locality_id=s.locality_id, stop_order=idx)
+                        for idx, s in enumerate(reversed(sorted_stops), start=1)
+                    ]
+                    self.repository.replace_stops(return_created.id, reversed_stops)
+
+                self.audit_service.record(
+                    user_id=current_user.id,
+                    action="CREATE_ROUTE",
+                    module="RUTAS",
+                    entity="ROUTE",
+                    entity_id=return_created.id,
+                    result="SUCCESS",
+                    details=f"Ruta general de retorno '{return_created.name}' creada automáticamente",
+                )
+                return_route_created = True
+                return_route_id = return_created.id
+                response_message = "Ruta y ruta de retorno registradas exitosamente"
+
+        detail = self.get_route_detail(created.id)
+        detail.return_route_created = return_route_created
+        detail.return_route_skipped_existing = return_route_skipped_existing
+        detail.return_route_id = return_route_id
+        detail.message = response_message
+        return detail
 
     def update_general_route(
         self,

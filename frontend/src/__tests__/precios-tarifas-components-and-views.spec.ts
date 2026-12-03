@@ -6,6 +6,7 @@ import RoutePriceTable from '@/components/precios/RoutePriceTable.vue'
 import PriceFixedDialog from '@/components/precios/PriceFixedDialog.vue'
 import PriceHistoryDialog from '@/components/precios/PriceHistoryDialog.vue'
 import BulkAdjustmentDialog from '@/components/precios/BulkAdjustmentDialog.vue'
+import RollbackAdjustmentDialog from '@/components/precios/RollbackAdjustmentDialog.vue'
 import CooperativaFareFormDialog from '@/components/tarifas/CooperativaFareFormDialog.vue'
 import CooperativaFareTable from '@/components/tarifas/CooperativaFareTable.vue'
 import PreciosGeneralesView from '@/views/PreciosGeneralesView.vue'
@@ -138,6 +139,16 @@ describe('Group 7 - Pricing & Fares Components and Views', () => {
           current_price: '1.90',
           items: [
             {
+              id: 3,
+              route_id: 1,
+              previous_price: '1.90',
+              new_price: '1.50',
+              change_type: 'REVERSION',
+              reason: 'Reversión masiva',
+              changed_by_name: 'Admin General',
+              created_at: '2026-11-27T09:00:00Z',
+            },
+            {
               id: 2,
               route_id: 1,
               previous_price: '1.50',
@@ -163,9 +174,10 @@ describe('Group 7 - Pricing & Fares Components and Views', () => {
       },
     })
     const rows = historyDialog.findAll('[data-test="history-row"]')
-    expect(rows).toHaveLength(2)
-    expect(rows[0]?.text()).toContain('$1.90')
-    expect(rows[1]?.text()).toContain('Inicial')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]?.text()).toContain('Reversión')
+    expect(rows[1]?.text()).toContain('$1.90')
+    expect(rows[2]?.text()).toContain('Inicial')
     expect(historyDialog.find('[data-test="history-modality-header"]').classes()).toContain(
       'text-center',
     )
@@ -174,10 +186,10 @@ describe('Group 7 - Pricing & Fares Components and Views', () => {
     )
   })
 
-  it('7.2 & 9.3: renders BulkAdjustmentDialog preview columns, scope badges, omitted inactive coop notice, out-of-range block & unchanged badge (CA-107, CA-108, CA-109, CA-112)', async () => {
+  it('7.2 & 9.3: renders BulkAdjustmentDialog preview columns, scope badges, omitted inactive coop notice, out-of-range block & unchanged badge (CA-108, CA-109, CA-110, CA-112)', async () => {
     const store = usePreciosStore()
     vi.spyOn(store, 'requestAdjustmentPreview').mockResolvedValueOnce({
-      percentage: '-50.00',
+      percentage: '100.00',
       operation_id: 'op-err',
       version: 'v-err',
       rows: [
@@ -185,9 +197,9 @@ describe('Group 7 - Pricing & Fares Components and Views', () => {
           route_id: 10,
           route_name: 'Loja - Malacatos',
           scope_label: 'General',
-          current_price: '0.50',
-          calculated_price: '0.25',
-          new_price: '0.25',
+          current_price: '60.00',
+          calculated_price: '120.00',
+          new_price: '120.00',
           status: 'FUERA_DE_RANGO',
           error_message: 'El precio debe estar entre $0.35 y $99.95',
         },
@@ -225,13 +237,13 @@ describe('Group 7 - Pricing & Fares Components and Views', () => {
       props: { isOpen: true, scope: 'GENERAL' },
     })
 
-    // CA-109: 0% rejected locally
+    // CA-110: 0% rejected locally with new 1% to +200% range message
     await dialog.find('[data-test="bulk-percentage-input"]').setValue('0')
     await dialog.find('[data-test="btn-generate-preview"]').trigger('click')
-    expect(dialog.find('[data-test="bulk-percentage-error"]').text()).toContain('-50% y +200%')
+    expect(dialog.find('[data-test="bulk-percentage-error"]').text()).toContain('1% y +200%')
 
-    // CA-108 & CA-112: Out of range disables confirmation button, shows scope badges & omitted inactive coop notice
-    await dialog.find('[data-test="bulk-percentage-input"]').setValue('-50')
+    // CA-109 & CA-112: Out of range (> $99.95) disables confirmation button, shows scope badges & omitted inactive coop notice
+    await dialog.find('[data-test="bulk-percentage-input"]').setValue('100')
     await dialog.find('[data-test="btn-generate-preview"]').trigger('click')
     await flushPromises()
 
@@ -245,6 +257,69 @@ describe('Group 7 - Pricing & Fares Components and Views', () => {
     expect(dialog.find('[data-test="badge-unchanged"]').text()).toBe('Sin cambio')
     const confirmBtn = dialog.find('[data-test="btn-confirm-bulk-adjustment"]')
     expect((confirmBtn.element as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('CA-114.1: renders RollbackAdjustmentDialog partial preview omitting modified routes and confirms rollback', async () => {
+    const store = usePreciosStore()
+    vi.spyOn(store, 'requestRollbackPreview').mockResolvedValueOnce({
+      target_operation_id: 'op-20',
+      revert_operation_id: 'rev-uuid-1',
+      version: 'v-rb-1',
+      original_percentage: '20.00',
+      original_created_at: '2026-12-01T10:00:00Z',
+      original_reason: 'Ajuste general',
+      rows: [
+        {
+          route_id: 1,
+          route_name: 'Loja - Catamayo',
+          scope_label: 'General',
+          current_price: '1.80',
+          adjusted_price: '1.80',
+          restored_price: '1.50',
+          status: 'RESTAURA',
+        },
+        {
+          route_id: 2,
+          route_name: 'Loja - Zamora',
+          scope_label: 'General',
+          current_price: '2.65',
+          adjusted_price: '2.40',
+          restored_price: '2.00',
+          status: 'OMITIDA_MODIFICADA',
+          omission_message: 'Actualizada después del ajuste masivo; se mantiene su precio vigente',
+        },
+      ],
+      restorable_count: 1,
+      omitted_modified_count: 1,
+      omitted_inactive_count: 0,
+      can_confirm: true,
+    })
+    const confirmSpy = vi.spyOn(store, 'applyRollbackConfirm').mockResolvedValueOnce({
+      target_operation_id: 'op-20',
+      revert_operation_id: 'rev-uuid-1',
+      restored_count: 1,
+      omitted_count: 1,
+      message: 'Ajuste masivo revertido en 1 ruta(s)',
+    })
+
+    const rbDialog = mount(RollbackAdjustmentDialog, {
+      props: { isOpen: true, scope: 'GENERAL' },
+    })
+    await flushPromises()
+
+    expect(rbDialog.find('[data-test="rollback-omitted-notice"]').text()).toContain(
+      '1 actualizada(s) después del ajuste masivo',
+    )
+    expect(rbDialog.find('[data-test="badge-restaura"]').text()).toBe('Restaurar')
+    expect(rbDialog.find('[data-test="badge-omitida"]').text()).toBe('Omitida')
+
+    await rbDialog.find('[data-test="btn-confirm-rollback"]').trigger('click')
+    expect(rbDialog.find('[data-test="rollback-confirm-prompt-dialog"]').exists()).toBe(true)
+
+    await rbDialog.find('[data-test="btn-final-confirm-rollback"]').trigger('click')
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(rbDialog.emitted('reverted')).toBeTruthy()
   })
 
   it('7.3: validates CooperativaFareFormDialog and CooperativaFareTable (CA-115 to CA-120)', async () => {
@@ -334,10 +409,17 @@ describe('Group 7 - Pricing & Fares Components and Views', () => {
       national_fares: SAMPLE_NATIONAL_FARES,
       terminal_fees: SAMPLE_TERMINAL_FEES,
     })
+    vi.spyOn(preciosService, 'getGeneralLastReversibleAdjustment').mockResolvedValue({
+      has_reversible: true,
+      operation_id: 'op-last',
+      percentage: '10.00',
+      affected_routes: 2,
+    })
 
     const view = mount(PreciosGeneralesView)
     await flushPromises()
 
+    expect(view.find('[data-test="btn-open-rollback-general"]').exists()).toBe(true)
     expect(view.find('[data-test="specific-routes-supervision-section"]').text()).toContain(
       'Coop Loja',
     )
@@ -406,6 +488,9 @@ describe('Group 7 - Pricing & Fares Components and Views', () => {
     vi.spyOn(parametrosService, 'getTerminalParameters').mockResolvedValue({
       national_fares: SAMPLE_NATIONAL_FARES,
       terminal_fees: SAMPLE_TERMINAL_FEES,
+    })
+    vi.spyOn(preciosService, 'getCooperativaLastReversibleAdjustment').mockResolvedValueOnce({
+      has_reversible: false,
     })
     vi.spyOn(tarifasService, 'getCooperativaFares').mockResolvedValueOnce([])
 

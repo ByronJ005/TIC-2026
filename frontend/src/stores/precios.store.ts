@@ -3,18 +3,24 @@ import { defineStore } from 'pinia'
 import type { ApiError } from '@/services/api-client'
 import {
   confirmCooperativaAdjustment,
+  confirmCooperativaRollback,
   confirmGeneralAdjustment,
+  confirmGeneralRollback,
   getAdoptedGeneralRoutePriceHistory,
   getAdoptedGeneralRoutePrices,
+  getCooperativaLastReversibleAdjustment,
   getCooperativaPricingContext,
   getCooperativaSpecificRoutePriceHistory,
   getCooperativaSpecificRoutePrices,
+  getGeneralLastReversibleAdjustment,
   getGeneralRoutePriceHistory,
   getGeneralRoutePrices,
   getSpecificRoutePriceHistorySupervision,
   getSpecificRoutesPricesSupervision,
   previewCooperativaAdjustment,
+  previewCooperativaRollback,
   previewGeneralAdjustment,
+  previewGeneralRollback,
   setCooperativaSpecificRouteFixedPrice,
   setGeneralRouteFixedPrice,
   type AdjustmentConfirmPayload,
@@ -23,8 +29,12 @@ import {
   type AdjustmentPreviewResponse,
   type CooperativaPricingContext,
   type CooperativaSpecificPricesGroup,
+  type LastReversibleOperation,
   type PriceFixedPayload,
   type PriceHistoryResponse,
+  type RollbackConfirmPayload,
+  type RollbackConfirmResponse,
+  type RollbackPreviewResponse,
   type RoutePriceFilters,
   type RoutePriceItem,
 } from '@/services/precios.service'
@@ -43,6 +53,8 @@ export const usePreciosStore = defineStore('precios', () => {
   const terminalFees = ref<TerminalFee[]>([])
   const coopContext = ref<CooperativaPricingContext | null>(null)
   const isCooperativeInactive = ref(false)
+  const generalLastReversible = ref<LastReversibleOperation>({ has_reversible: false })
+  const coopLastReversible = ref<LastReversibleOperation>({ has_reversible: false })
 
   const isLoading = ref(false)
   const error = ref<string | null>(null)
@@ -69,13 +81,15 @@ export const usePreciosStore = defineStore('precios', () => {
     isLoading.value = true
     error.value = null
     try {
-      const [routes, specificGroups] = await Promise.all([
+      const [routes, specificGroups, lastRev] = await Promise.all([
         getGeneralRoutePrices(filters),
         getSpecificRoutesPricesSupervision(),
+        getGeneralLastReversibleAdjustment().catch(() => ({ has_reversible: false })),
         fetchTerminalParameters(),
       ])
       generalRoutes.value = routes
       specificRoutesSupervision.value = specificGroups
+      generalLastReversible.value = lastRev ?? { has_reversible: false }
     } catch (err: unknown) {
       error.value = extractErrorMessage(err, 'No se pudieron cargar los precios generales')
     } finally {
@@ -94,16 +108,19 @@ export const usePreciosStore = defineStore('precios', () => {
       if (!ctx.cooperativa_is_active) {
         adoptedGeneralRoutes.value = []
         coopSpecificRoutes.value = []
+        coopLastReversible.value = { has_reversible: false }
         return
       }
 
-      const [adopted, ownRoutes] = await Promise.all([
+      const [adopted, ownRoutes, lastRev] = await Promise.all([
         getAdoptedGeneralRoutePrices(),
         getCooperativaSpecificRoutePrices(filters),
+        getCooperativaLastReversibleAdjustment().catch(() => ({ has_reversible: false })),
         fetchTerminalParameters(),
       ])
       adoptedGeneralRoutes.value = adopted
       coopSpecificRoutes.value = ownRoutes
+      coopLastReversible.value = lastRev ?? { has_reversible: false }
     } catch (err: unknown) {
       const apiErr = err as ApiError | undefined
       if (apiErr?.status === 403) {
@@ -159,6 +176,24 @@ export const usePreciosStore = defineStore('precios', () => {
     return res
   }
 
+  async function requestRollbackPreview(
+    scope: 'GENERAL' | 'COOPERATIVA',
+  ): Promise<RollbackPreviewResponse> {
+    return scope === 'GENERAL' ? previewGeneralRollback() : previewCooperativaRollback()
+  }
+
+  async function applyRollbackConfirm(
+    scope: 'GENERAL' | 'COOPERATIVA',
+    payload: RollbackConfirmPayload,
+  ): Promise<RollbackConfirmResponse> {
+    const res =
+      scope === 'GENERAL'
+        ? await confirmGeneralRollback(payload)
+        : await confirmCooperativaRollback(payload)
+    feedbackMessage.value = res.message
+    return res
+  }
+
   async function fetchHistory(
     mode: 'GENERAL' | 'SUPERVISION_SPECIFIC' | 'COOP_ADOPTED' | 'COOP_OWN',
     routeId: number,
@@ -178,6 +213,8 @@ export const usePreciosStore = defineStore('precios', () => {
     terminalFees,
     coopContext,
     isCooperativeInactive,
+    generalLastReversible,
+    coopLastReversible,
     isLoading,
     error,
     feedbackMessage,
@@ -188,6 +225,8 @@ export const usePreciosStore = defineStore('precios', () => {
     saveFixedPrice,
     requestAdjustmentPreview,
     applyAdjustmentConfirm,
+    requestRollbackPreview,
+    applyRollbackConfirm,
     fetchHistory,
   }
 })

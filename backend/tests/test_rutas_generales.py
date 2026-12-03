@@ -344,3 +344,125 @@ def test_rutas_generales_api_endpoints_and_permissions(client, db_session, admin
     resp = client.get(f"/api/v1/rutas/{route_id}", headers={"Authorization": coop_token})
     assert resp.status_code == 200
     assert resp.json()["name"] == "Loja - Quito Expreso"
+
+
+def test_general_route_automatic_return_creation_stops_skip_and_independence(
+    client, db_session, admin_general, admin_gen_token
+):
+    service = RouteService(db_session)
+    loja = make_locality(db_session, "Loja")
+    catamayo = make_locality(db_session, "Catamayo")
+    san_pedro = make_locality(db_session, "San Pedro de la Bendita")
+    velacruz = make_locality(db_session, "Velacruz")
+    chaguarpamba = make_locality(db_session, "Chaguarpamba")
+    machala = make_locality(db_session, "Machala")
+
+    # 1. CP-65 + CP-71: Create general route with create_return_route=True (default) and 3 ordered stops
+    res = service.create_general_route(
+        RouteCreate(
+            origin_id=loja.id,
+            destination_id=machala.id,
+            name_suffix="Vía Balsas",
+            distance_km=Decimal("245.50"),
+            estimated_time_minutes=300,
+            description="Ruta interprovincial directa",
+            stops=[
+                RouteStopInput(locality_id=catamayo.id, stop_order=1),
+                RouteStopInput(locality_id=san_pedro.id, stop_order=2),
+                RouteStopInput(locality_id=chaguarpamba.id, stop_order=3),
+            ],
+        ),
+        current_user=admin_general,
+    )
+    assert res.return_route_created is True
+    assert res.return_route_skipped_existing is False
+    assert res.return_route_id is not None
+    assert res.message == "Ruta y ruta de retorno registradas exitosamente"
+    assert [s.locality_id for s in res.stops] == [catamayo.id, san_pedro.id, chaguarpamba.id]
+
+    return_detail = service.get_route_detail(res.return_route_id)
+    assert return_detail.origin_id == machala.id
+    assert return_detail.destination_id == loja.id
+    assert return_detail.name == "Machala - Loja Vía Balsas"
+    assert return_detail.name_suffix == "Vía Balsas"
+    assert return_detail.distance_km == Decimal("245.50")
+    assert return_detail.estimated_time_minutes == 300
+    assert return_detail.description == "Ruta interprovincial directa"
+    assert return_detail.is_active is True
+    assert [(s.stop_order, s.locality_id) for s in return_detail.stops] == [
+        (1, chaguarpamba.id),
+        (2, san_pedro.id),
+        (3, catamayo.id),
+    ]
+
+    # 2. CA-84.1: Create general route with create_return_route=False -> only main route created
+    resp_no_ret = client.post(
+        "/api/v1/rutas-generales",
+        json={
+            "origin_id": catamayo.id,
+            "destination_id": loja.id,
+            "distance_km": "36.00",
+            "estimated_time_minutes": 45,
+            "create_return_route": False,
+        },
+        headers={"Authorization": admin_gen_token},
+    )
+    assert resp_no_ret.status_code == 201
+    body_no_ret = resp_no_ret.json()
+    assert body_no_ret["return_route_created"] is False
+    assert body_no_ret["return_route_skipped_existing"] is False
+    assert body_no_ret["return_route_id"] is None
+    assert body_no_ret["message"] == "Ruta registrada exitosamente"
+
+    # Verify Loja -> Catamayo (36.00) was NOT created yet
+    listing = service.list_general_routes(origin_id=loja.id, destination_id=catamayo.id)
+    assert listing.total == 0
+
+    # 3. CA-84.2: Now create Loja -> Catamayo (36.00) with create_return_route=True while Catamayo -> Loja (36.00) already exists
+    resp_skip = client.post(
+        "/api/v1/rutas-generales",
+        json={
+            "origin_id": loja.id,
+            "destination_id": catamayo.id,
+            "distance_km": "36.00",
+            "estimated_time_minutes": 45,
+            "create_return_route": True,
+        },
+        headers={"Authorization": admin_gen_token},
+    )
+    assert resp_skip.status_code == 201
+    body_skip = resp_skip.json()
+    assert body_skip["return_route_created"] is False
+    assert body_skip["return_route_skipped_existing"] is True
+    assert body_skip["return_route_id"] is None
+    assert body_skip["message"] == "Ruta registrada. La ruta de retorno ya existía"
+
+    # Verify Catamayo -> Loja was not duplicated
+    return_listing = service.list_general_routes(origin_id=catamayo.id, destination_id=loja.id)
+    assert return_listing.total == 1
+
+    # 4. Independence after creation: editing and deactivating main route does NOT alter return route
+    service.update_general_route(
+        res.id,
+        RouteUpdate(
+            estimated_time_minutes=330,
+            description="Modificada solo ida",
+            stops=[RouteStopInput(locality_id=velacruz.id, stop_order=1)],
+        ),
+        current_user=admin_general,
+    )
+    service.update_general_route_estado(
+        res.id,
+        RouteEstadoUpdate(is_active=False),
+        current_user=admin_general,
+    )
+
+    return_after = service.get_route_detail(res.return_route_id)
+    assert return_after.is_active is True
+    assert return_after.estimated_time_minutes == 300
+    assert return_after.description == "Ruta interprovincial directa"
+    assert [s.locality_id for s in return_after.stops] == [
+        chaguarpamba.id,
+        san_pedro.id,
+        catamayo.id,
+    ]

@@ -115,6 +115,78 @@ class AdjustmentConfirmResponse(BaseModel):
     message: str
 
 
+class LastReversibleOperationResponse(BaseModel):
+    has_reversible: bool
+    operation_id: Optional[str] = None
+    percentage: Optional[Decimal] = None
+    affected_routes: Optional[int] = None
+    reason: Optional[str] = None
+    created_by_name: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class RollbackPreviewRow(BaseModel):
+    route_id: int
+    route_name: str
+    scope_label: str = "General"
+    cooperativa_id: Optional[int] = None
+    cooperativa_name: Optional[str] = None
+    origin_name: Optional[str] = None
+    destination_name: Optional[str] = None
+    current_price: Optional[Decimal] = None
+    adjusted_price: Decimal
+    restored_price: Decimal
+    status: Literal[
+        "RESTAURA",
+        "OMITIDA_MODIFICADA",
+        "OMITIDA_INACTIVA",
+        "OMITIDA_COOPERATIVA_INACTIVA",
+    ]
+    omission_message: Optional[str] = None
+
+
+class RollbackPreviewResponse(BaseModel):
+    target_operation_id: str
+    revert_operation_id: str
+    version: str
+    original_percentage: Decimal
+    original_created_at: datetime
+    original_reason: Optional[str] = None
+    rows: List[RollbackPreviewRow]
+    restorable_count: int
+    omitted_modified_count: int
+    omitted_inactive_count: int
+    can_confirm: bool
+
+
+class RollbackConfirmRequest(BaseModel):
+    target_operation_id: str
+    revert_operation_id: str
+    version: str
+    reason: Optional[str] = None
+
+    @field_validator("target_operation_id", "revert_operation_id", "version")
+    @classmethod
+    def check_non_empty_tokens(cls, v: str) -> str:
+        cleaned = v.strip() if v else ""
+        if not cleaned or len(cleaned) > 128:
+            raise ValueError("Identificador o versión de vista previa inválido")
+        return cleaned
+
+    @field_validator("reason")
+    @classmethod
+    def check_reason(cls, v: Optional[str]) -> Optional[str]:
+        return validate_optional_reason(v)
+
+
+class RollbackConfirmResponse(BaseModel):
+    target_operation_id: str
+    revert_operation_id: str
+    restored_count: int
+    omitted_count: int
+    message: str
+
+
 class PriceHistoryItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

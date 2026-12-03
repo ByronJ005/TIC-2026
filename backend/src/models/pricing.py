@@ -47,7 +47,7 @@ class RoutePriceHistory(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "change_type IN ('FIJO', 'PORCENTAJE')",
+            "change_type IN ('FIJO', 'PORCENTAJE', 'REVERSION')",
             name="ck_route_price_history_change_type",
         ),
         CheckConstraint(
@@ -90,9 +90,27 @@ class PriceAdjustmentOperation(Base):
         nullable=False,
         server_default=func.now(),
     )
+    reverted_at = Column(DateTime(timezone=True), nullable=True)
+    reverted_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    revert_reason = Column(String(150), nullable=True)
+    revert_operation_id = Column(String(64), nullable=True, unique=True, index=True)
 
     cooperativa = relationship("Cooperativa")
-    created_by_user = relationship("User", lazy="joined")
+    created_by_user = relationship(
+        "User",
+        foreign_keys=[created_by_user_id],
+        lazy="selectin",
+    )
+    reverted_by_user = relationship(
+        "User",
+        foreign_keys=[reverted_by_user_id],
+        lazy="selectin",
+    )
 
     __table_args__ = (
         CheckConstraint(

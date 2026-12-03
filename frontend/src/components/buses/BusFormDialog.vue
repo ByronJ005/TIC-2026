@@ -52,7 +52,7 @@ const secondFloorPreview = computed(() => {
   if (busType.value !== 'DOBLE_PISO') return null
   const total = Number(seatCount.value)
   const first = Number(firstFloorSeatCount.value)
-  if (!Number.isInteger(total) || !Number.isInteger(first)) return null
+  if (!Number.isInteger(total) || !Number.isInteger(first) || first < 12 || first > 16) return null
   const second = total - first
   return second >= 1 ? second : null
 })
@@ -251,8 +251,8 @@ function onSubmit() {
                 data-test="bus-type-select"
                 @change="onSelectType"
               >
-                <option value="ESTANDAR">Estándar (1 piso · 30–45)</option>
-                <option value="DOBLE_PISO">Doble piso (2 pisos · 46–80)</option>
+                <option value="ESTANDAR">Estándar (1 piso · 40–45)</option>
+                <option value="DOBLE_PISO">Doble piso (2 pisos · 43–64)</option>
               </select>
             </div>
 
@@ -306,7 +306,7 @@ function onSubmit() {
                 <span v-if="secondFloorPreview !== null">
                   Segundo piso asignado: <strong class="text-foreground">{{ secondFloorPreview }} asientos</strong>
                 </span>
-                <span v-else>Ingrese entre 1 y capacidad total menos 1.</span>
+                <span v-else>Ingrese entre 12 y 16 asientos para el primer piso.</span>
               </div>
             </div>
             <p

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watch } from 'vue'
-import { AlertCircle, Loader2, Navigation, Route as RouteIcon, X } from '@lucide/vue'
+import { AlertCircle, ArrowLeftRight, Loader2, Navigation, Route as RouteIcon, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import LocalityCombobox from './LocalityCombobox.vue'
 import RouteStopsEditor from './RouteStopsEditor.vue'
@@ -33,6 +33,7 @@ const {
   minutes,
   description,
   onlyOriginDest,
+  createReturnRoute,
   stops,
   isEditMode,
   hasAssociations,
@@ -316,6 +317,35 @@ function handleSubmit() {
           @move-up="moveStopUp"
           @move-down="moveStopDown"
         />
+
+        <!-- Automatic Return Route Option (Creation Mode Only) -->
+        <div
+          v-if="!isEditMode"
+          class="rounded-xl border border-border bg-muted/20 p-4"
+          data-test="return-route-option-box"
+        >
+          <label class="flex items-start gap-3 cursor-pointer select-none">
+            <input
+              v-model="createReturnRoute"
+              type="checkbox"
+              class="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 cursor-pointer accent-primary"
+              data-test="create-return-route-checkbox"
+            />
+            <div class="space-y-1">
+              <div class="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <ArrowLeftRight class="w-4 h-4 text-primary shrink-0" />
+                <span>Crear también la ruta de retorno</span>
+              </div>
+              <p class="text-xs text-muted-foreground leading-relaxed">
+                Registra automáticamente la ruta independiente
+                <strong class="text-foreground font-medium">
+                  {{ destinationName || 'Destino' }} - {{ originName || 'Origen' }}{{ nameSuffix.trim() ? ` ${nameSuffix.trim()}` : '' }}
+                </strong>
+                conservando distancia, tiempo estimado, sufijo y descripción, e invirtiendo el orden de las paradas intermedias.
+              </p>
+            </div>
+          </label>
+        </div>
 
         <!-- Description (Optional, max 100) -->
         <div>

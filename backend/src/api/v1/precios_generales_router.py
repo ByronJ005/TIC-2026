@@ -12,8 +12,12 @@ from src.schemas.pricing_schemas import (
     AdjustmentPreviewRequest,
     AdjustmentPreviewResponse,
     CooperativaSpecificPricesGroupResponse,
+    LastReversibleOperationResponse,
     PriceFixedRequest,
     PriceHistoryResponse,
+    RollbackConfirmRequest,
+    RollbackConfirmResponse,
+    RollbackPreviewResponse,
     RoutePriceItemResponse,
 )
 from src.services.route_pricing_service import PricingScope, RoutePricingService
@@ -104,6 +108,53 @@ def confirm_general_routes_adjustment(
     service: RoutePricingService = Depends(get_pricing_service),
 ) -> AdjustmentConfirmResponse:
     return service.confirm_adjustment(
+        scope=GENERAL_SCOPE,
+        data=data,
+        current_user=current_user,
+    )
+
+
+@router.get(
+    "/ajuste/ultimo-reversible",
+    response_model=LastReversibleOperationResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Consultar si existe un último ajuste masivo del terminal pendiente de reversión",
+)
+def get_general_last_reversible_adjustment(
+    current_user: User = Depends(require_role("ADMIN_GENERAL")),
+    service: RoutePricingService = Depends(get_pricing_service),
+) -> LastReversibleOperationResponse:
+    return service.get_last_reversible_adjustment(scope=GENERAL_SCOPE)
+
+
+@router.post(
+    "/ajuste/reversion/vista-previa",
+    response_model=RollbackPreviewResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Generar vista previa de reversión del último ajuste masivo del terminal",
+)
+def preview_general_routes_rollback(
+    current_user: User = Depends(require_role("ADMIN_GENERAL")),
+    service: RoutePricingService = Depends(get_pricing_service),
+) -> RollbackPreviewResponse:
+    return service.preview_rollback(
+        scope=GENERAL_SCOPE,
+        current_user=current_user,
+    )
+
+
+@router.post(
+    "/ajuste/reversion/confirmar",
+    response_model=RollbackConfirmResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Confirmar reversión del último ajuste masivo del terminal",
+)
+def confirm_general_routes_rollback(
+    data: RollbackConfirmRequest,
+    current_user: User = Depends(require_role("ADMIN_GENERAL")),
+    service: RoutePricingService = Depends(get_pricing_service),
+) -> RollbackConfirmResponse:
+    return service.confirm_rollback(
         scope=GENERAL_SCOPE,
         data=data,
         current_user=current_user,

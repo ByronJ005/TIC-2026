@@ -18,8 +18,11 @@ import {
 import * as apiClientModule from '@/services/api-client'
 import {
   confirmGeneralAdjustment,
+  confirmGeneralRollback,
+  getGeneralLastReversibleAdjustment,
   getGeneralRoutePrices,
   previewGeneralAdjustment,
+  previewGeneralRollback,
   setGeneralRouteFixedPrice,
   type RoutePriceItem,
 } from '@/services/precios.service'
@@ -59,13 +62,15 @@ describe('Group 6.1 - Integer-cents Pricing & Fare Validators', () => {
     expect(roundUpToFiveCents('0.35')).toBe('0.35')
   })
 
-  it('validates bulk adjustment percentage range (-50% to +200%, != 0)', () => {
-    expect(getAdjustmentPercentageError('-50')).toBeNull()
+  it('validates bulk adjustment percentage range (1% to +200%)', () => {
+    expect(getAdjustmentPercentageError('1')).toBeNull()
     expect(getAdjustmentPercentageError('12.5')).toBeNull()
     expect(getAdjustmentPercentageError('200')).toBeNull()
 
     expect(getAdjustmentPercentageError('0')).toBe(ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
-    expect(getAdjustmentPercentageError('-50.01')).toBe(ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
+    expect(getAdjustmentPercentageError('0.99')).toBe(ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
+    expect(getAdjustmentPercentageError('-10')).toBe(ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
+    expect(getAdjustmentPercentageError('-50')).toBe(ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
     expect(getAdjustmentPercentageError('200.01')).toBe(ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
   })
 
@@ -117,6 +122,21 @@ describe('Group 6.2 & 6.3 - Pricing/Fares Services, Stores and Composables', () 
     })
     expect(spy).toHaveBeenCalledWith('/precios-generales/ajuste/confirmar', 'POST', {
       body: { percentage: '12', operation_id: 'op-1', version: 'ver-1' },
+    })
+
+    await getGeneralLastReversibleAdjustment()
+    expect(spy).toHaveBeenCalledWith('/precios-generales/ajuste/ultimo-reversible', 'GET')
+
+    await previewGeneralRollback()
+    expect(spy).toHaveBeenCalledWith('/precios-generales/ajuste/reversion/vista-previa', 'POST')
+
+    await confirmGeneralRollback({
+      target_operation_id: 'op-1',
+      revert_operation_id: 'rev-1',
+      version: 'v-rev',
+    })
+    expect(spy).toHaveBeenCalledWith('/precios-generales/ajuste/reversion/confirmar', 'POST', {
+      body: { target_operation_id: 'op-1', revert_operation_id: 'rev-1', version: 'v-rev' },
     })
 
     await getCooperativaFares()

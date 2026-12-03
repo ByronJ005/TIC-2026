@@ -237,20 +237,21 @@ def test_ca107_to_ca111_bulk_adjustment_concurrency_idempotency_and_history(
     r2 = create_route(db_session, loja, zamora, price="1.70", is_active=True)
     r_inact = create_route(db_session, loja, saraguro, price="2.50", is_active=False)
 
-    # CA-109: Invalid percentage (0% or >200%) -> 422
-    bad_pct = client.post(
-        "/api/v1/precios-generales/ajuste/vista-previa",
-        json={"percentage": "0"},
-        headers=setup_actors["admin_gen_headers"],
-    )
-    assert bad_pct.status_code == 422
+    # CA-110: Invalid percentage (0%, negative, <1% or >200%) -> 422
+    for invalid_pct in ("0", "-10", "0.5", "201"):
+        bad_pct = client.post(
+            "/api/v1/precios-generales/ajuste/vista-previa",
+            json={"percentage": invalid_pct},
+            headers=setup_actors["admin_gen_headers"],
+        )
+        assert bad_pct.status_code == 422
 
-    # CA-108: Out of range row ($1.25 * 0.50 = $0.625 -> $0.65 OK, let's add $0.50 route -> -50% = $0.25 < $0.35)
+    # CA-109: Out of range row ($60.00 + 100% = $120.00 > $99.95)
     cuenca = create_locality(db_session, "Cuenca")
-    r_cheap = create_route(db_session, catamayo, cuenca, price="0.50", is_active=True)
+    r_high = create_route(db_session, catamayo, cuenca, price="60.00", is_active=True)
     prev_err = client.post(
         "/api/v1/precios-generales/ajuste/vista-previa",
-        json={"percentage": "-50"},
+        json={"percentage": "100"},
         headers=setup_actors["admin_gen_headers"],
     )
     assert prev_err.status_code == 200
@@ -262,7 +263,7 @@ def test_ca107_to_ca111_bulk_adjustment_concurrency_idempotency_and_history(
     forced = client.post(
         "/api/v1/precios-generales/ajuste/confirmar",
         json={
-            "percentage": "-50",
+            "percentage": "100",
             "operation_id": prev_err_body["operation_id"],
             "version": prev_err_body["version"],
         },
@@ -272,11 +273,11 @@ def test_ca107_to_ca111_bulk_adjustment_concurrency_idempotency_and_history(
     db_session.refresh(r1)
     assert Decimal(str(r1.current_price)) == Decimal("1.25")
 
-    # Remove r_cheap or raise its price so +12% test matches CA-107 cleanly
-    r_cheap.current_price = Decimal("5.00")
+    # Lower r_high price so +12% test matches CA-108 cleanly
+    r_high.current_price = Decimal("5.00")
     db_session.commit()
 
-    # CA-107: Preview +12%
+    # CA-108: Preview +12%
     prev_ok = client.post(
         "/api/v1/precios-generales/ajuste/vista-previa",
         json={"percentage": "12"},
@@ -292,8 +293,8 @@ def test_ca107_to_ca111_bulk_adjustment_concurrency_idempotency_and_history(
     assert Decimal(rows_by_id[r2.id]["calculated_price"]) == Decimal("1.904")
     assert Decimal(rows_by_id[r2.id]["new_price"]) == Decimal("1.95")
 
-    # Stale preview version check: change r_cheap price concurrently -> confirm fails 409
-    r_cheap.current_price = Decimal("5.05")
+    # Stale preview version check: change r_high price concurrently -> confirm fails 409
+    r_high.current_price = Decimal("5.05")
     db_session.commit()
     stale_res = client.post(
         "/api/v1/precios-generales/ajuste/confirmar",
@@ -362,37 +363,28 @@ def test_ca107_to_ca111_bulk_adjustment_concurrency_idempotency_and_history(
     assert Decimal(hist_items[1]["new_price"]) == Decimal("1.40")
 
 
-def test_unchanged_rows_after_rounding_and_transactional_rollback(
+def test_transactional_rollback_and_partial_bulk_reversion(
     client, db_session, setup_actors, monkeypatch
 ):
     loja = create_locality(db_session, "Loja")
     catamayo = create_locality(db_session, "Catamayo")
-    # $1.00 with -1% -> raw $0.99 -> rounded up to $0.05 -> $1.00 (SIN_CAMBIO!)
+    zamora = create_locality(db_session, "Zamora")
+    vilcabamba = create_locality(db_session, "Vilcabamba")
     r = create_route(db_session, loja, catamayo, price="1.00", is_active=True)
 
-    prev = client.post(
-        "/api/v1/precios-generales/ajuste/vista-previa",
-        json={"percentage": "-1"},
+    # Initially no reversible operation exists
+    init_rev = client.get(
+        "/api/v1/precios-generales/ajuste/ultimo-reversible",
         headers=setup_actors["admin_gen_headers"],
     )
-    assert prev.status_code == 200
-    p_body = prev.json()
-    assert p_body["rows"][0]["status"] == "SIN_CAMBIO"
-    assert p_body["can_confirm"] is False
+    assert init_rev.status_code == 200
+    assert init_rev.json()["has_reversible"] is False
 
-    confirm_noop = client.post(
-        "/api/v1/precios-generales/ajuste/confirmar",
-        json={
-            "percentage": "-1",
-            "operation_id": p_body["operation_id"],
-            "version": p_body["version"],
-        },
+    no_rev_prev = client.post(
+        "/api/v1/precios-generales/ajuste/reversion/vista-previa",
         headers=setup_actors["admin_gen_headers"],
     )
-    assert confirm_noop.status_code == 200
-    assert confirm_noop.json()["applied_count"] == 0
-    assert db_session.query(RoutePriceHistory).filter_by(route_id=r.id).count() == 0
-    assert db_session.query(PriceAdjustmentOperation).count() == 0
+    assert no_rev_prev.status_code == 409
 
     # Transactional rollback test when persistence fails mid-operation
     prev_real = client.post(
@@ -427,6 +419,126 @@ def test_unchanged_rows_after_rounding_and_transactional_rollback(
         .all()
     )
     assert len(error_audits) >= 1
+
+    # CA-114.1: Partial rollback with preview omitting routes modified after the adjustment
+    r2 = create_route(db_session, loja, zamora, price="2.00", is_active=True)
+    r_coop = create_route(
+        db_session,
+        loja,
+        vilcabamba,
+        price="3.00",
+        is_active=True,
+        coop_id=setup_actors["coop"].id,
+    )
+
+    adj_prev = client.post(
+        "/api/v1/precios-generales/ajuste/vista-previa",
+        json={"percentage": "20"},
+        headers=setup_actors["admin_gen_headers"],
+    ).json()
+    adj_conf = client.post(
+        "/api/v1/precios-generales/ajuste/confirmar",
+        json={
+            "percentage": "20",
+            "operation_id": adj_prev["operation_id"],
+            "version": adj_prev["version"],
+            "reason": "Incremento general",
+        },
+        headers=setup_actors["admin_gen_headers"],
+    )
+    assert adj_conf.status_code == 200
+    assert adj_conf.json()["applied_count"] == 3
+
+    last_rev = client.get(
+        "/api/v1/precios-generales/ajuste/ultimo-reversible",
+        headers=setup_actors["admin_gen_headers"],
+    )
+    assert last_rev.status_code == 200
+    assert last_rev.json()["has_reversible"] is True
+    assert Decimal(last_rev.json()["percentage"]) == Decimal("20.00")
+    assert last_rev.json()["affected_routes"] == 3
+
+    # Manually edit r2 after the bulk adjustment ($2.40 -> $2.65)
+    fix_after = client.put(
+        f"/api/v1/precios-generales/rutas/{r2.id}/precio",
+        json={"price": "2.65", "reason": "Ajuste individual posterior"},
+        headers=setup_actors["admin_gen_headers"],
+    )
+    assert fix_after.status_code == 200
+
+    # Generate rollback preview: r and r_coop restore; r2 is omitted as modified afterwards
+    rb_prev = client.post(
+        "/api/v1/precios-generales/ajuste/reversion/vista-previa",
+        headers=setup_actors["admin_gen_headers"],
+    )
+    assert rb_prev.status_code == 200
+    rb_body = rb_prev.json()
+    assert rb_body["can_confirm"] is True
+    assert rb_body["restorable_count"] == 2
+    assert rb_body["omitted_modified_count"] == 1
+    rb_rows = {row["route_id"]: row for row in rb_body["rows"]}
+    assert rb_rows[r.id]["status"] == "RESTAURA"
+    assert Decimal(rb_rows[r.id]["restored_price"]) == Decimal("1.00")
+    assert rb_rows[r_coop.id]["status"] == "RESTAURA"
+    assert Decimal(rb_rows[r_coop.id]["restored_price"]) == Decimal("3.00")
+    assert rb_rows[r2.id]["status"] == "OMITIDA_MODIFICADA"
+    assert rb_rows[r2.id]["omission_message"] is not None
+
+    # Confirm rollback
+    rb_conf = client.post(
+        "/api/v1/precios-generales/ajuste/reversion/confirmar",
+        json={
+            "target_operation_id": rb_body["target_operation_id"],
+            "revert_operation_id": rb_body["revert_operation_id"],
+            "version": rb_body["version"],
+            "reason": "Error en porcentaje aplicado",
+        },
+        headers=setup_actors["admin_gen_headers"],
+    )
+    assert rb_conf.status_code == 200
+    assert rb_conf.json()["restored_count"] == 2
+    assert rb_conf.json()["omitted_count"] == 1
+
+    db_session.refresh(r)
+    db_session.refresh(r2)
+    db_session.refresh(r_coop)
+    assert Decimal(str(r.current_price)) == Decimal("1.00")
+    assert Decimal(str(r_coop.current_price)) == Decimal("3.00")
+    assert Decimal(str(r2.current_price)) == Decimal("2.65")
+
+    # History preserves PORCENTAJE and adds REVERSION on top
+    hist_r = client.get(
+        f"/api/v1/precios-generales/rutas/{r.id}/historial",
+        headers=setup_actors["admin_gen_headers"],
+    ).json()["items"]
+    assert hist_r[0]["change_type"] == "REVERSION"
+    assert Decimal(hist_r[0]["previous_price"]) == Decimal("1.20")
+    assert Decimal(hist_r[0]["new_price"]) == Decimal("1.00")
+    assert hist_r[1]["change_type"] == "PORCENTAJE"
+
+    # Double rollback is blocked
+    after_rev = client.get(
+        "/api/v1/precios-generales/ajuste/ultimo-reversible",
+        headers=setup_actors["admin_gen_headers"],
+    )
+    assert after_rev.json()["has_reversible"] is False
+
+    second_prev = client.post(
+        "/api/v1/precios-generales/ajuste/reversion/vista-previa",
+        headers=setup_actors["admin_gen_headers"],
+    )
+    assert second_prev.status_code == 409
+
+    second_conf = client.post(
+        "/api/v1/precios-generales/ajuste/reversion/confirmar",
+        json={
+            "target_operation_id": rb_body["target_operation_id"],
+            "revert_operation_id": "new-rev-op-id",
+            "version": rb_body["version"],
+        },
+        headers=setup_actors["admin_gen_headers"],
+    )
+    assert second_conf.status_code == 409
 
 
 def test_terminal_parameters_read_only_and_supervision(client, db_session, setup_actors):
@@ -475,3 +587,39 @@ def test_terminal_parameters_read_only_and_supervision(client, db_session, setup
         headers=setup_actors["admin_gen_headers"],
     )
     assert forbid_edit.status_code == 403
+
+
+def test_for_update_queries_in_pricing_do_not_emit_postgresql_outer_join_lock(db_session):
+    """
+    Regression test: PostgreSQL rejects `SELECT ... LEFT OUTER JOIN ... FOR UPDATE`
+    with `FeatureNotSupported: FOR UPDATE cannot be applied to the nullable side of an outer join`.
+    Ensure every `FOR UPDATE` query in RoutePriceRepository compiles cleanly for PostgreSQL
+    without locking nullable outer joins.
+    """
+    from sqlalchemy import event
+    from sqlalchemy.dialects import postgresql
+    from src.repositories.route_price_repository import RoutePriceRepository
+
+    compiled_pg_statements: list[str] = []
+
+    def before_compile_execute(conn, clauseelement, multiparams, params, execution_options):
+        if hasattr(clauseelement, "compile"):
+            sql_pg = str(clauseelement.compile(dialect=postgresql.dialect()))
+            compiled_pg_statements.append(sql_pg)
+
+    event.listen(db_session.bind, "before_execute", before_compile_execute)
+    try:
+        repo = RoutePriceRepository(db_session)
+        repo.get_latest_operation_for_scope(scope="GENERAL", cooperativa_id=None, for_update=True)
+        repo.get_route_for_update(route_id=1)
+        repo.list_all_scope_routes_for_update(cooperativa_id=None)
+        repo.get_routes_by_ids([1], for_update=True)
+    finally:
+        event.remove(db_session.bind, "before_execute", before_compile_execute)
+
+    for_update_sqls = [s for s in compiled_pg_statements if "FOR UPDATE" in s.upper()]
+    assert len(for_update_sqls) == 4
+    for sql in for_update_sqls:
+        assert "LEFT OUTER JOIN" not in sql.upper(), (
+            f"PostgreSQL incompatible FOR UPDATE with LEFT OUTER JOIN detected:\n{sql}"
+        )

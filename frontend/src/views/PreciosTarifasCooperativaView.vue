@@ -9,12 +9,14 @@ import {
   Percent,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import BulkAdjustmentDialog from '@/components/precios/BulkAdjustmentDialog.vue'
 import PriceFixedDialog from '@/components/precios/PriceFixedDialog.vue'
 import PriceHistoryDialog from '@/components/precios/PriceHistoryDialog.vue'
+import RollbackAdjustmentDialog from '@/components/precios/RollbackAdjustmentDialog.vue'
 import RoutePriceTable from '@/components/precios/RoutePriceTable.vue'
 import TerminalParametersCard from '@/components/precios/TerminalParametersCard.vue'
 import CooperativaFareFormDialog from '@/components/tarifas/CooperativaFareFormDialog.vue'
@@ -49,6 +51,7 @@ const selectedRouteForPrice = ref<RoutePriceItem | null>(null)
 const isSavingPrice = ref(false)
 const priceSubmitError = ref<string | null>(null)
 const isBulkDialogOpen = ref(false)
+const isRollbackDialogOpen = ref(false)
 
 const isHistoryOpen = ref(false)
 const isHistoryLoading = ref(false)
@@ -349,15 +352,29 @@ async function confirmToggleFareStatus() {
               </p>
             </div>
 
-            <Button
-              size="sm"
-              class="rounded-xl gap-2 cursor-pointer self-start md:self-auto"
-              data-test="btn-open-bulk-coop"
-              @click="openBulkAdjustmentModal"
-            >
-              <Percent class="w-4 h-4" />
-              <span>Ajuste porcentual</span>
-            </Button>
+            <div class="flex flex-wrap items-center gap-2 self-start md:self-auto">
+              <Button
+                v-if="preciosStore.coopLastReversible.has_reversible"
+                variant="outline"
+                size="sm"
+                class="rounded-xl gap-2 cursor-pointer"
+                data-test="btn-open-rollback-coop"
+                @click="isRollbackDialogOpen = true"
+              >
+                <RotateCcw class="w-4 h-4" />
+                <span>Cancelar ajuste masivo</span>
+              </Button>
+
+              <Button
+                size="sm"
+                class="rounded-xl gap-2 cursor-pointer"
+                data-test="btn-open-bulk-coop"
+                @click="openBulkAdjustmentModal"
+              >
+                <Percent class="w-4 h-4" />
+                <span>Ajuste porcentual</span>
+              </Button>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -471,6 +488,13 @@ async function confirmToggleFareStatus() {
       scope="COOPERATIVA"
       @close="isBulkDialogOpen = false"
       @applied="loadAll"
+    />
+
+    <RollbackAdjustmentDialog
+      :is-open="isRollbackDialogOpen"
+      scope="COOPERATIVA"
+      @close="isRollbackDialogOpen = false"
+      @reverted="loadAll"
     />
 
     <PriceHistoryDialog

@@ -39,6 +39,7 @@ class RouteCreate(BaseModel):
     estimated_time_minutes: int
     description: Optional[str] = None
     stops: Optional[List[RouteStopInput]] = None
+    create_return_route: bool = True
 
     @field_validator("name_suffix")
     @classmethod
@@ -98,6 +99,7 @@ class RouteUpdate(BaseModel):
     estimated_time_minutes: Optional[int] = None
     description: Optional[str] = None
     stops: Optional[List[RouteStopInput]] = None
+    create_return_route: bool = True
 
     @field_validator("name_suffix")
     @classmethod
@@ -184,6 +186,10 @@ class RouteDetailResponse(RouteResponse):
     stops: List[RouteStopResponse] = []
     has_associations: bool = False
     cooperativa_name: Optional[str] = None
+    return_route_created: bool = False
+    return_route_skipped_existing: bool = False
+    return_route_id: Optional[int] = None
+    message: Optional[str] = None
 
 
 class RoutePaginationResponse(BaseModel):

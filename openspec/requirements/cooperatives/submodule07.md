@@ -17,18 +17,18 @@
   * La pertenencia a la cooperativa se valida siempre en el backend con `current_user.cooperativa_id`, nunca confiando en IDs enviados por el frontend. Intentar consultar, editar o cambiar el estado de un bus perteneciente a otra cooperativa devuelve HTTP 403.
   * Si la cooperativa está desactivada, la interfaz oculta la gestión y muestra «Cooperativa desactivada». El backend permite consultas directas de buses y asientos propios en modo solo lectura y rechaza cualquier escritura con HTTP 403.
 * **RN-17.2 (Campos Obligatorios, Opcionales y Validaciones del Bus):**
-  * **Número de bus (obligatorio):** Entero estrictamente numérico entre **`1` y `999`** (inclusive). Debe ser **único dentro de la misma cooperativa** (incluyendo buses en estado `INACTIVO`). Otras cooperativas pueden registrar el mismo número de bus sin conflicto.
+  * **Número de bus (obligatorio):** Entero estrictamente numérico entre **`1` y `999`**. Debe ser **único dentro de la misma cooperativa** (incluyendo buses en estado `INACTIVO`). Otras cooperativas pueden registrar el mismo número de bus sin conflicto.
   * **Placa (obligatoria):** Debe cumplir el formato de placa vehicular ecuatoriana de **3 letras seguidas de guión y 3 o 4 dígitos** (`^[A-Z]{3}-\d{3,4}$`). El sistema recorta espacios sobrantes y normaliza automáticamente las letras a mayúsculas. Debe ser **única a nivel global** en todo el sistema, independientemente de la cooperativa o del estado del bus.
   * **Tipo de bus (obligatorio):** Valor de enumeración **`ESTANDAR`** (un piso) o **`DOBLE_PISO`** (dos pisos).
   * **Cantidad de asientos (obligatoria al crear):** Entero que determina la capacidad total del bus y genera automáticamente los asientos numerados secuencialmente desde `1` hasta `N` en estado `Activo` (ver RF-18). Su rango válido depende del tipo de bus:
-    * Para `ESTANDAR`: entre **`30` y `45`** asientos (inclusive).
-    * Para `DOBLE_PISO`: entre **`46` y `80`** asientos (inclusive). Se indica la cantidad del primer piso, entre `1` y `N-1`; el resto corresponde al segundo piso.
+    * Para `ESTANDAR`: entre **`40` y `45`** asientos.
+    * Para `DOBLE_PISO`: entre **`43` y `64`** asientos. Se indica la cantidad del primer piso, entre **`12` y `16`** asientos; la diferencia corresponde al segundo piso.
   * **Marca (opcional):** Texto de hasta `50` caracteres (se recortan espacios sobrantes; si queda vacío se almacena como nulo).
   * **Año de fabricación (opcional):** Entero mayor o igual a **`2000`** y menor o igual al **año actual**.
 * **RN-17.3 (Registro Individual y Registro por Lote en Tabla Rápida):**
   * **Registro individual:** Registra un único bus con los campos de RN-17.2 y genera sus asientos `1..N` en estado `Activo` dentro de una única transacción.
   * **Registro por lote (tabla rápida):** Permite registrar entre **`1` y `30` buses** (máximo `30` por operación) en un solo envío:
-    * El administrador define los parámetros base del lote: cantidad de buses (`1` a `30`), número de bus inicial (entero en el rango `1` a `999`), tipo de bus, cantidad de asientos, cantidad del primer piso (obligatoria cuando el tipo base es `DOBLE_PISO`, entre `1` y `N-1`) y, opcionalmente, marca y año de fabricación.
+    * El administrador define los parámetros base del lote: cantidad de buses (`1` a `30`), número de bus inicial (entero en el rango `1` a `999`), tipo de bus, cantidad de asientos, cantidad del primer piso (obligatoria cuando el tipo base es `DOBLE_PISO`, entre `12` y `16`, asignando la diferencia al segundo piso) y, opcionalmente, marca y año de fabricación.
     * El sistema construye una tabla rápida editable con una fila por cada bus, autocompletando el número de bus en secuencia ascendente y replicando tipo de bus, cantidad de asientos, cantidad del primer piso (cuando aplica), marca y año. Todas las columnas (`número de bus`, `tipo de bus`, `cantidad de asientos`, `primer piso`, `marca`, `año` y `placa`) permanecen editables fila por fila antes de confirmar.
     * El administrador ingresa la placa única de cada fila y puede ajustar cualquier dato individual antes de guardar, incluida la cantidad del primer piso para filas de tipo `DOBLE_PISO`. El último número autogenerado de la secuencia (`numero_inicial + cantidad - 1`) no puede superar `999`.
     * El sistema valida cada fila según RN-17.2, además de verificar que no existan números de bus duplicados ni placas duplicadas dentro del mismo lote ni conflictos con buses previamente registrados.
@@ -63,17 +63,17 @@
 
 **CA-127: Registrar un bus individual con datos válidos y generar sus asientos automáticamente**
 * **Dado** que el Administrador de Cooperativa se encuentra en el submódulo "Buses" de su cooperativa activa y abre el formulario de registro individual.
-* **Cuando** ingresa los datos del bus (número entero `1–999` único en la cooperativa; placa `^[A-Z]{3}-\d{3,4}$` única globalmente; tipo `ESTANDAR` o `DOBLE_PISO`; capacidad `30–45` o `46–80` respectivamente; para dos pisos, cantidad del primer piso entre `1` y capacidad menos `1`; marca opcional de hasta `50` caracteres y año opcional entre `2000` y el año actual, inclusive) y confirma.
+* **Cuando** ingresa los datos del bus (número entero `1–999` único en la cooperativa; placa `^[A-Z]{3}-\d{3,4}$` única globalmente; tipo `ESTANDAR` con capacidad permitida entre `40–45` o `DOBLE_PISO` con capacidad permitida entre `43–64`; para dos pisos, cantidad del primer piso entre `12` y `16` y la diferencia para el segundo; marca opcional de hasta `50` caracteres y año opcional entre `2000` y el año actual) y confirma.
 * **Entonces** el sistema registra el bus en estado `EN_SERVICIO`, genera automáticamente todos sus asientos numerados secuencialmente en estado `Activo`, muestra el mensaje "Bus registrado exitosamente", lo añade al listado y registra la operación en la auditoría.
 
 **CA-128: Validar los datos del bus**
 * **Dado** que el Administrador de Cooperativa se encuentra registrando o editando un bus.
-* **Cuando** ingresa datos inválidos (número fuera de `1–999` o repetido en su cooperativa; placa fuera de `^[A-Z]{3}-\d{3,4}$` o repetida globalmente; tipo distinto de `ESTANDAR` o `DOBLE_PISO`; capacidad fuera de `30–45` o `46–80` respectivamente; distribución de dos pisos sin al menos un asiento en cada piso; marca de más de `50` caracteres o año fuera de `2000` al año actual).
+* **Cuando** ingresa datos inválidos (número fuera de `1–999` o repetido en su cooperativa; placa fuera de `^[A-Z]{3}-\d{3,4}$` o repetida globalmente; tipo distinto de `ESTANDAR` o `DOBLE_PISO`; capacidad fuera de `40–45` o `43–64` respectivamente; cantidad de asientos del primer piso fuera de `12–16` en un bus de dos pisos; marca de más de `50` caracteres o año fuera de `2000` al año actual).
 * **Entonces** el sistema impide guardar e identifica los campos y motivos de error.
 
 **CA-129: Registrar un lote de buses mediante tabla rápida editable**
 * **Dado** que el Administrador de Cooperativa se encuentra en el submódulo "Buses" y abre la opción de registro por lote.
-* **Cuando** define entre `1` y `30` buses con secuencia inicial cuyo último número no supere `999` y completa cada fila con datos válidos (número `1–999` único en la cooperativa; placa `^[A-Z]{3}-\d{3,4}$` única globalmente; tipo `ESTANDAR` o `DOBLE_PISO`; capacidad `30–45` o `46–80` respectivamente; en dos pisos, primer piso entre `1` y capacidad menos `1`; marca opcional de hasta `50` caracteres y año opcional entre `2000` y el año actual), sin duplicados dentro del lote, y confirma.
+* **Cuando** define entre `1` y `30` buses con secuencia inicial cuyo último número no supere `999` y completa cada fila con datos válidos (número `1–999` único en la cooperativa; placa `^[A-Z]{3}-\d{3,4}$` única globalmente; tipo `ESTANDAR` o `DOBLE_PISO`; capacidad `40–45` o `43–64` respectivamente; en dos pisos, primer piso entre `12` y `16` y la diferencia para el segundo; marca opcional de hasta `50` caracteres y año opcional entre `2000` y el año actual), sin duplicados dentro del lote, y confirma.
 * **Entonces** el sistema valida todas las filas en conjunto, registra todos los buses del lote en estado `EN_SERVICIO` junto con sus respectivos asientos activos dentro de una única transacción, muestra un mensaje de confirmación y registra la operación en la auditoría.
 
 **CA-130: Impedir el registro por lote ante exceso de cantidad o errores en alguna fila (atomicidad)**
@@ -83,7 +83,7 @@
 
 **CA-131: Editar datos de un bus en estado activo o inactivo**
 * **Dado** que el Administrador de Cooperativa visualiza un bus de su cooperativa en estado `EN_SERVICIO`, `EN_REPOSO` o `INACTIVO`.
-* **Cuando** abre «Editar bus», modifica campos permitidos (número `1–999` único en la cooperativa; placa `^[A-Z]{3}-\d{3,4}$` única globalmente; marca opcional de hasta `50` caracteres; año opcional entre `2000` y el año actual; tipo `ESTANDAR` con `30–45` asientos o `DOBLE_PISO` con `46–80` y al menos uno en cada piso, si su estructura no está bloqueada y conserva al menos `10` asientos activos) y confirma.
+* **Cuando** abre «Editar bus», modifica campos permitidos (número `1–999` único en la cooperativa; placa `^[A-Z]{3}-\d{3,4}$` única globalmente; marca opcional de hasta `50` caracteres; año opcional entre `2000` y el año actual; tipo `ESTANDAR` con `40–45` asientos o `DOBLE_PISO` con `43–64` y primer piso entre `12` y `16` asignando la diferencia al segundo, si su estructura no está bloqueada y conserva al menos `10` asientos activos) y confirma.
 * **Entonces** el sistema actualiza los datos del bus conservando su estado actual (sin reactivarlo si estaba `INACTIVO`), muestra el mensaje "Bus actualizado exitosamente" y registra la acción en la auditoría.
 
 **CA-132: Cambiar estado operativo entre En Servicio y En Reposo**
@@ -131,7 +131,7 @@
   * El administrador puede activar o desactivar un asiento sin reservas activas. El tratamiento de asientos dañados con reservas queda pendiente de integración con Reservas.
   * Todo bus debe mantener siempre un **mínimo de `10` asientos activos**. El sistema impide desactivar un asiento si al hacerlo el bus quedaría con menos de `10` asientos activos (tanto en interfaz como en backend) y muestra un mensaje recomendando desactivar por completo el bus (`INACTIVO`) si se requiere inhabilitar más asientos.
 * **RN-18.4 (Sincronización de Asientos ante Ajuste de Estructura desde «Editar bus»):**
-  * No se permite agregar asientos sueltos fuera del rango secuencial; la modificación de tipo, capacidad total (`30` a `45` para `ESTANDAR`; `46` a `80` para `DOBLE_PISO`) o distribución por piso se realiza **únicamente desde «Editar bus»** (RN-17.5).
+  * No se permite agregar asientos sueltos fuera del rango secuencial; la modificación de tipo, capacidad total (`40` a `45` para `ESTANDAR`; `43` a `64` para `DOBLE_PISO`, con primer piso entre `12` y `16` y la diferencia al segundo piso) o distribución por piso se realiza **únicamente desde «Editar bus»** (RN-17.5).
   * El ajuste de estructura está permitido **únicamente si el bus aún no tiene turnos ni reservas asociadas** (verificado en backend mediante `TripReservationGuard`).
   * Al actualizar la estructura del bus:
     * Todos los asientos que permanecen (`1` hasta `min(N, M)`) **conservan su estado `Activo` / `Inactivo` previo** y actualizan únicamente su `piso` conforme a la nueva distribución.
@@ -160,7 +160,7 @@
 
 **CA-140: Ajustar la estructura y capacidad de asientos desde Editar Bus sin turnos ni reservas asociadas**
 * **Dado** que existe un bus de la cooperativa sin turnos ni reservas asociadas, con asientos en estado `Activo` y eventualmente algunos en estado `Inactivo`.
-* **Cuando** el Administrador de Cooperativa abre «Editar bus», modifica tipo, capacidad o distribución por piso (tipo `ESTANDAR` con `30–45` asientos o `DOBLE_PISO` con `46–80` y al menos un asiento por piso, conservando al menos `10` asientos activos tras el cambio) y confirma.
+* **Cuando** el Administrador de Cooperativa abre «Editar bus», modifica tipo, capacidad o distribución por piso (tipo `ESTANDAR` con `40–45` asientos o `DOBLE_PISO` con `43–64` y primer piso entre `12` y `16` asignando la diferencia al segundo, conservando al menos `10` asientos activos tras el cambio) y confirma.
 * **Entonces** el sistema actualiza el tipo y la distribución, conserva el estado `Activo`/`Inactivo` previo de los asientos que permanecen actualizando su piso según corresponda, agrega los asientos secuenciales faltantes como `Activo` o elimina los excedentes del final, actualiza el total y registra la operación en auditoría.
 
 **CA-141: Bloquear el ajuste de estructura y capacidad de un bus que ya tiene turnos o reservas asociadas (PENDIENTE)**

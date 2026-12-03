@@ -3,6 +3,8 @@
 **Módulo:** Cooperativas  
 **Submódulo:** 06 - Gestión de Precios y Tarifas  
 
+> **Nota sobre numeración:** Los criterios de aceptación con nomenclatura decimal (por ejemplo, `CA-114.1`) corresponden a criterios nuevos incorporados tras aplicar correcciones y ajustes posteriores, manteniendo intacta la numeración original del resto del documento.
+
 ---
 
 ## RF-15: Gestión de Precios de Rutas Generales y Parámetros Tarifarios del Terminal
@@ -19,21 +21,22 @@
   * Una ruta recién creada sin precio asignado se muestra con el indicador **"Sin precio"** hasta que se registre su primer precio fijo.
 * **RN-15.3 (Modalidades de Modificación de Precios de Rutas):** Existen exactamente dos modalidades para actualizar precios de rutas:
   1. **Precio fijo individual:** Se aplica a una ruta general específica. Es la única modalidad permitida para asignar el precio inicial de una ruta sin precio previo y también permite editar el precio vigente de una ruta general (activa o inactiva). Editar el precio de una ruta inactiva no la reactiva. El `ADMIN_GENERAL` no puede editar individualmente el precio fijo de rutas específicas de cooperativas (las supervisa en modo solo lectura). Admite un motivo u observación opcional (máximo 150 caracteres).
-  2. **Ajuste porcentual masivo del terminal:** Al ser ejecutado por el `ADMIN_GENERAL`, aplica un porcentaje de incremento o reducción de forma simultánea a **todas las rutas activas con precio vigente del terminal, tanto generales como específicas pertenecientes a cooperativas activas**. Las rutas sin precio previo, las rutas inactivas y las rutas específicas pertenecientes a cooperativas desactivadas quedan excluidas automáticamente.
+  2. **Ajuste porcentual masivo del terminal:** Al ser ejecutado por el `ADMIN_GENERAL`, aplica un porcentaje de incremento de forma simultánea a **todas las rutas activas con precio vigente del terminal, tanto generales como específicas pertenecientes a cooperativas activas**. Las rutas sin precio previo, las rutas inactivas y las rutas específicas pertenecientes a cooperativas desactivadas quedan excluidas automáticamente.
   * Las rutas inactivas conservan su precio e historial para consulta, admiten edición individual de precio fijo sin reactivarse y no participan en ajustes masivos.
-* **RN-15.4 (Rango del Ajuste Porcentual Masivo):** El porcentaje de ajuste masivo debe ser distinto de `0%`, con un rango permitido desde **`-50%`** hasta **`+200%`** (admite hasta 2 decimales).
+* **RN-15.4 (Rango del Ajuste Porcentual Masivo):** El porcentaje de ajuste masivo debe ser estrictamente positivo dentro del rango permitido desde **`1%`** hasta **`200%`** (admite hasta 2 decimales).
 * **RN-15.5 (Redondeo Comercial Hacia Arriba y Vista Previa Obligatoria):**
-  * Antes de persistir un ajuste porcentual masivo, el sistema muestra un modal/tabla de **vista previa de solo lectura** con las columnas: `Ruta` (mostrando el alcance en el ajuste del terminal: badge `General` o nombre de la cooperativa), `Precio Actual`, `Calculado (±X%)` y `Precio Nuevo`.
+  * Antes de persistir un ajuste porcentual masivo, el sistema muestra un modal/tabla de **vista previa de solo lectura** con las columnas: `Ruta` (mostrando el alcance en el ajuste del terminal: badge `General` o nombre de la cooperativa), `Precio Actual`, `Calculado (+X%)` y `Precio Nuevo`.
   * Sobre cada precio calculado se aplica **siempre** el redondeo comercial hacia arriba al múltiplo de `$0.05` inmediato superior (`ceil(precio_calculado / 0.05) * 0.05`; por ejemplo: `$1.848` → `$1.85`, `$1.904` → `$1.95`, `$1.40` → `$1.40`). No se permite edición manual por fila dentro del ajuste masivo.
   * Las rutas sin precio vigente, inactivas o pertenecientes a cooperativas desactivadas se muestran en un aviso informativo como **omitidas**.
-  * Si el precio resultante redondeado de una o más rutas queda por debajo del mínimo (`< $0.35`) o supera el máximo (`> $99.95`), esas filas se resaltan visualmente en estado de error en la vista previa y el sistema **bloquea la confirmación** (tanto en interfaz como en backend) hasta que se ingrese un porcentaje válido.
+  * Si el precio resultante redondeado de una o más rutas supera el máximo permitido (`> $99.95`), esas filas se resaltan visualmente en estado de error en la vista previa y el sistema **bloquea la confirmación** (tanto en interfaz como en backend) hasta que se ingrese un porcentaje válido.
   * Si no existe ninguna ruta con precio vigente, el sistema impide ejecutar el ajuste porcentual masivo y muestra un mensaje informativo.
   * La vista previa incluye una versión o marca de los precios y del conjunto de rutas evaluado. La confirmación se rechaza si alguno de esos datos cambió después de generar la vista previa, y se solicita generar una nueva.
   * Cada ajuste masivo recibe un identificador único de operación. El backend rechaza reintentos con un identificador ya procesado para evitar aplicar dos veces el mismo ajuste.
   * Si el precio nuevo coincide con el precio actual después del redondeo, la fila se marca como **"Sin cambio"** y no crea un registro de historial. Si ninguna fila produce un cambio efectivo, la operación no se persiste ni genera un evento global.
-* **RN-15.6 (Atomicidad e Historial de Precios por Ruta):**
-  * Cada asignación fija o ajuste porcentual masivo se ejecuta dentro de una única transacción en base de datos, actualizando el precio vigente y registrando el historial de cada ruta afectada (precio anterior o `null` si es inicial, precio nuevo, tipo de cambio `FIJO` o `PORCENTAJE`, porcentaje aplicado si corresponde, motivo opcional, usuario responsable y fecha/hora).
+* **RN-15.6 (Atomicidad, Historial de Precios y Reversión del Último Ajuste Masivo):**
+  * Cada asignación fija, ajuste porcentual masivo o reversión se ejecuta dentro de una única transacción en base de datos, actualizando el precio vigente y registrando el historial de cada ruta afectada (precio anterior o `null` si es inicial, precio nuevo, tipo de cambio `FIJO`, `PORCENTAJE` o `REVERSION`, porcentaje aplicado si corresponde, motivo opcional, usuario responsable y fecha/hora).
   * En los ajustes masivos que producen al menos un cambio efectivo se registra un evento global para trazabilidad.
+  * **Reversión (cancelación) del último ajuste masivo:** El `ADMIN_GENERAL` puede revertir únicamente el **último ajuste porcentual masivo no revertido** de su alcance (`GENERAL`). Antes de confirmar, el sistema muestra una **vista previa de reversión** indicando las rutas que volverán a su precio previo al ajuste y marcando como **omitidas con aviso** las rutas cuyo precio vigente haya sido modificado posteriormente (por precio fijo u otro cambio) para evitar sobrescribir ediciones posteriores. Al confirmar, restaura en una sola transacción únicamente las rutas elegibles, inserta un nuevo registro de historial con tipo `REVERSION` por cada ruta restaurada (sin borrar el historial previo) y marca el ajuste masivo original como revertido para impedir una segunda reversión. Si ninguna ruta resulta elegible para revertir, informa al usuario y no persiste cambios.
   * Cada ruta dispone de la acción **"Ver historial"** que abre un modal de solo lectura con la tabla cronológica (del más reciente al más antiguo) de todos sus cambios de precio.
 * **RN-15.7 (Parámetros Tarifarios Nacionales y Tasa Informativa del Terminal):** El sistema mantiene precargados y visibles en modo solo lectura los siguientes valores normativos:
   1. **Tarifas preferenciales nacionales:** descuento del **50%** para *Tercera Edad*, *Persona con Discapacidad*, *Estudiantes* y *Menores de Edad*. Estudiantes y menores de edad son grupos independientes. La base normativa es el artículo 46 del Reglamento General a la Ley Orgánica de Transporte Terrestre, Tránsito y Seguridad Vial, junto con el artículo 48 de la Ley Orgánica de Transporte Terrestre, Tránsito y Seguridad Vial. [Reglamento, art. 46](https://www.gob.ec/sites/default/files/regulations/2019-12/REGLAMENTO_A_LA_LEY_DE_TRANSPORTE_TERRESTRE_TRANSITO_Y_SEGURIDAD_VIAL.pdf) · [Ley, art. 48](https://www.registrocivil.gob.ec/wp-content/uploads/2015/04/PUBLICO%20LEY%20ORGANICA%20DE%20TRANSPORTE%20TERRESTRE%20TRANSITO%20Y%20SEGURIDAD%20VIAL.pdf)
@@ -43,10 +46,10 @@
   * **Nota para submódulo posterior (Reservas):** Durante el futuro proceso de reserva se mostrará el mensaje general: **"El precio del boleto no incluye impuestos o tasas aplicados por las políticas del Terminal"**. No se implementa en la interfaz de este submódulo.
 * **RN-15.8 (Notificaciones a Pasajeros con Reservas Futuras — Enlace Documentado):**
   * **Cambio de precio fijo:** al actualizar el precio fijo de una ruta, se debe notificar (in-app y correo) únicamente a los usuarios pasajeros que cuenten con reservas futuras por efectuarse (estados `RESERVADO` o `CONFIRMADO` cuyo turno aún no ha partido) en algún turno de esa ruta.
-  * **Ajuste porcentual masivo:** al confirmar un ajuste porcentual masivo con cambios efectivos, se debe notificar (in-app y correo) a todos los usuarios pasajeros que cuenten con al menos una reserva futura por efectuarse (estados `RESERVADO` o `CONFIRMADO`) en cualquiera de las rutas que efectivamente cambiaron de precio.
+  * **Ajuste porcentual masivo y reversión:** al confirmar un ajuste porcentual masivo o una reversión con cambios efectivos, se debe notificar (in-app y correo) a todos los usuarios pasajeros que cuenten con al menos una reserva futura por efectuarse (estados `RESERVADO` o `CONFIRMADO`) en cualquiera de las rutas que efectivamente cambiaron de precio.
   * **Exclusiones:** nunca se notifica a usuarios sin reservas, con reservas en estado `CANCELADO` o `EXPIRADO`, ni con viajes ya realizados. Tampoco se notifica a administradores de cooperativa en este submódulo.
   * **Implementación en este submódulo:** mientras no existan los módulos de turnos y reservas, la obtención de pasajeros afectados se delega al guard documentado (`TripReservationGuard`), cuya implementación por defecto devuelve una lista vacía sin bloquear la operación. Cuando se implemente el módulo de Reservas se sustituirá el guard para activar el envío real mediante `NotificationService` (resiliente a fallos de correo).
-* **RN-15.9 (Auditoría):** Toda asignación o edición de precio fijo y todo ajuste porcentual masivo se registra en auditoría. También se registran los intentos rechazados o fallidos. Cada registro incluye usuario, rol, cooperativa cuando corresponda, fecha/hora, acción, módulo `PRECIOS_TARIFAS`, entidad afectada, resultado (`EXITOSA`, `RECHAZADA` o `ERROR`), motivo y, para modificaciones, valor anterior y valor nuevo. Los ajustes masivos comparten un identificador de operación y no generan historiales parciales si la transacción se revierte.
+* **RN-15.9 (Auditoría):** Toda asignación o edición de precio fijo, ajuste porcentual masivo y reversión de ajuste masivo se registra en auditoría. También se registran los intentos rechazados o fallidos. Cada registro incluye usuario, rol, cooperativa cuando corresponda, fecha/hora, acción, módulo `PRECIOS_TARIFAS`, entidad afectada, resultado (`EXITOSA`, `RECHAZADA` o `ERROR`), motivo y, para modificaciones, valor anterior y valor nuevo. Los ajustes masivos y sus reversiones comparten un identificador de operación y no generan historiales parciales si la transacción se revierte.
 
 ### Criterios de Aceptación (Escenarios BDD)
 
@@ -72,18 +75,18 @@
 
 **CA-108: Previsualizar y aplicar ajuste porcentual masivo con redondeo comercial hacia arriba**
 * **Dado** que existen rutas generales con precio vigente y al menos una ruta general sin precio asignado.
-* **Cuando** el Administrador General selecciona "Ajuste porcentual", ingresa un valor permitido (entre `-50%` y `+200%` y distinto de `0%`) y genera la vista previa.
+* **Cuando** el Administrador General selecciona "Ajuste porcentual", ingresa un valor permitido (entre `1%` y `+200%`) y genera la vista previa.
 * **Entonces** el sistema muestra la tabla de vista previa con columnas `Ruta`, `Precio Actual`, `Calculado` y `Precio Nuevo` aplicando redondeo comercial hacia arriba a múltiplos de `$0.05` (`$1.25` → `$1.40` → `$1.40`; `$1.70` → `$1.904` → `$1.95`), muestra un aviso indicando que la ruta sin precio será omitida y, al confirmar, actualiza todas las rutas válidas en una sola transacción, registra el historial por ruta y guarda el evento global si existe al menos un cambio efectivo.
 
 **CA-109: Bloquear ajuste porcentual masivo cuando alguna ruta queda fuera de rango**
 * **Dado** que existen rutas generales con precio vigente.
-* **Cuando** el Administrador General intenta aplicar un ajuste que genera un nuevo precio fuera del rango permitido (`$0.35` – `$99.95`) para alguna ruta, por ejemplo, un ajuste de `-50%` (resultando `$0.25 < $0.35`) o `+100%` (resultando `$120.00 > $99.95`).
+* **Cuando** el Administrador General intenta aplicar un ajuste que genera un nuevo precio fuera del rango permitido (`$0.35` – `$99.95`) para alguna ruta, por ejemplo, un ajuste de `+100%` (resultando `$120.00 > $99.95`).  
 * **Entonces** el sistema resalta las filas con error en la tabla de vista previa indicando que salen del rango permitido (`$0.35` – `$99.95`) y deshabilita el botón de confirmación, impidiendo aplicar el ajuste.
 
 **CA-110: Validar rango del porcentaje en el ajuste masivo**
 * **Dado** que el Administrador General abre el modal de ajuste porcentual masivo.
-* **Cuando** ingresa un valor de porcentaje inválido (`0%`, un valor menor a `-50%` o un valor mayor a `+200%`).
-* **Entonces** el sistema impide generar la vista previa y muestra el mensaje de error: "El porcentaje debe estar entre -50% y +200% y ser distinto de 0%".
+* **Cuando** ingresa un valor de porcentaje inválido (un valor menor a `1%` o mayor a `+200%`).
+* **Entonces** el sistema impide generar la vista previa y muestra el mensaje de error: "El porcentaje debe estar entre 1% y +200%".
 
 **CA-111: Consultar el historial de precios de una ruta general**
 * **Dado** que una ruta general cuenta con múltiples cambios de precio registrados (fijos y porcentuales).
@@ -105,6 +108,11 @@
 * **Cuando** el administrador confirma un ajuste porcentual masivo que produce cambios efectivos de precio.
 * **Entonces** el sistema notifica (in-app y por correo) a todos los pasajeros que cuenten con al menos una reserva futura por efectuarse en cualquiera de las rutas que cambiaron de precio, sin notificar a pasajeros sin reservas, con viajes ya efectuados ni a administradores de cooperativa.
 
+**CA-114.1: Revertir el último ajuste porcentual masivo con vista previa, omitiendo rutas modificadas posteriormente**
+* **Dado** que existe un último ajuste porcentual masivo no revertido en el alcance correspondiente (`ADMIN_GENERAL` en el terminal o `ADMIN_COOPERATIVA` en sus rutas específicas) y que al menos una ruta afectada fue actualizada manualmente después de dicho ajuste mientras otras conservan el precio resultante del ajuste.
+* **Cuando** el administrador pulsa la acción para revertir/cancelar el último ajuste masivo, revisa la vista previa de reversión y confirma la operación.
+* **Entonces** la vista previa muestra las rutas que volverán a su precio anterior y marca con aviso como omitidas las rutas modificadas posteriormente; al confirmar, el sistema restaura en una sola transacción únicamente las rutas elegibles, registra un nuevo historial con tipo `Reversión` sin borrar el historial previo, marca el ajuste original como revertido para impedir una segunda reversión, muestra un mensaje de confirmación y registra la acción en la auditoría.
+
 ---
 
 ## RF-16: Gestión de Precios de Rutas Específicas y Tarifas por Cooperativa
@@ -125,8 +133,8 @@
      * **Tarifas de Ley y Tasa del Terminal (solo lectura):** Muestra las tarifas nacionales vigentes por grupo y la tasa informativa del Terminal de Loja (`$0.10` para pasajeros generales y `$0.05` para exonerados) sin botones de edición, desactivación ni eliminación.
      * **Tarifas propias de la cooperativa:** Listado con creación, edición y activación/desactivación (baja lógica) de tarifas específicas.
 * **RN-16.3 (Reglas Compartidas de Precios de Rutas Específicas):**
-  * Los precios de las rutas específicas de la cooperativa se rigen exactamente por las mismas reglas definidas en **RN-15.2 a RN-15.6**: rango de `$0.35` a `$99.95`, múltiplos exactos de `$0.05`, ajuste porcentual masivo entre `-50%` y `+200%` (distinto de `0%`) con vista previa de solo lectura, redondeo comercial hacia arriba a múltiplos de `$0.05`, omisión de rutas sin precio o inactivas, bloqueo si alguna fila sale de rango, control de concurrencia, idempotencia, historial por ruta y exclusión de filas sin cambio efectivo.
-  * El ajuste porcentual masivo de una cooperativa afecta **exclusivamente** a las rutas específicas con precio vigente pertenecientes a dicha cooperativa, nunca a rutas generales ni a rutas de otras cooperativas.
+  * Los precios de las rutas específicas de la cooperativa se rigen exactamente por las mismas reglas definidas en **RN-15.2 a RN-15.6**: rango de `$0.35` a `$99.95`, múltiplos exactos de `$0.05`, ajuste porcentual masivo positivo entre `1%` y `200%` con vista previa de solo lectura, redondeo comercial hacia arriba a múltiplos de `$0.05`, omisión de rutas sin precio o inactivas, bloqueo si alguna fila supera el máximo (`> $99.95`), control de concurrencia, idempotencia, reversión con vista previa del último ajuste masivo propio no revertido (omitiendo rutas modificadas posteriormente), historial por ruta (incluyendo tipo `REVERSION`) y exclusión de filas sin cambio efectivo.
+  * El ajuste porcentual masivo y la reversión de una cooperativa afectan **exclusivamente** a las rutas específicas pertenecientes a dicha cooperativa, nunca a rutas generales ni a rutas de otras cooperativas.
 * **RN-16.4 (Campos y Validaciones de Tarifas Específicas de Cooperativa):**
   * **Nombre (obligatorio):** Máximo 80 caracteres, no puede quedar vacío ni contener solo espacios (se recortan espacios sobrantes). Debe ser **único dentro de la misma cooperativa** (insensible a mayúsculas/minúsculas). Otras cooperativas pueden registrar tarifas con el mismo nombre sin conflicto.
   * **Tipo de ajuste (obligatorio):** `DESCUENTO` o `RECARGO`.
@@ -157,7 +165,7 @@
 
 **CA-117: Aplicar ajuste porcentual masivo a rutas específicas de la cooperativa**
 * **Dado** que la cooperativa cuenta con rutas específicas registradas (con precio vigente y al menos una sin precio y otra inactiva).
-* **Cuando** el Administrador de Cooperativa ejecuta un ajuste porcentual masivo válido (entre `-50%` y `+200%` y distinto de `0%`) desde la vista previa.
+* **Cuando** el Administrador de Cooperativa ejecuta un ajuste porcentual masivo válido (entre `1%` y `200%`) desde la vista previa.
 * **Entonces** el sistema aplica el ajuste únicamente a las rutas específicas activas con precio vigente, usando redondeo comercial hacia arriba a múltiplos de `$0.05`, omite las rutas sin precio o inactivas, registra un único evento de auditoría para el ajuste masivo y no modifica rutas generales ni de otras cooperativas.
 
 **CA-118: Visualizar tarifas nacionales y tasa del terminal en modo solo lectura**
@@ -214,8 +222,9 @@
 * Rechazo desde el backend con HTTP 403 cuando un `ADMIN_COOPERATIVA` intenta asignar precios o modificar tarifas pertenecientes a otra cooperativa o modificar una ruta general adoptada (RN-16.1, RN-16.2).
 * Verificación de que un `ADMIN_COOPERATIVA` puede consultar en solo lectura el precio e historial de las rutas generales adoptadas y de que un `ADMIN_GENERAL` puede consultar administrativamente los precios de rutas específicas sin modificarlos desde ese flujo.
 * Validación en backend de la regla de múltiplo exacto de `$0.05` y rango `$0.35` – `$99.95` usando aritmética decimal (`Decimal`) sin errores de punto flotante (RN-15.2).
-* Atomicidad transaccional del ajuste porcentual masivo: si alguna ruta falla validación de rango (`< $0.35` o `> $99.95`), ninguna ruta se actualiza ni se crea historial parcial (RN-15.5, RN-15.6).
+* Atomicidad transaccional del ajuste porcentual masivo: si alguna ruta supera el rango permitido (`> $99.95`), ninguna ruta se actualiza ni se crea historial parcial (RN-15.5, RN-15.6).
 * Rechazo de una confirmación masiva cuando cambian los precios o el conjunto de rutas después de la vista previa, y rechazo de identificadores de operación ya procesados (RN-15.5).
+* Reversión del último ajuste masivo por alcance (`GENERAL` / `COOPERATIVA`): validación de que solo se puede revertir el último ajuste no revertido, rechazo de doble reversión, omisión de rutas modificadas posteriormente sin sobrescribirlas, preservación inmutable del historial previo con nuevo registro tipo `REVERSION` e invocación de `TripReservationGuard` + `NotificationService` sobre rutas restauradas (RN-15.6, RN-15.8, RN-16.3).
 * Ausencia de historial y evento global cuando todas las filas de un ajuste terminan sin cambio efectivo después del redondeo (RN-15.5, RN-15.6).
 * Unicidad del nombre de tarifa por cooperativa insensible a mayúsculas/minúsculas y espacios sobrantes respaldada por índice único en PostgreSQL (RN-16.4).
 * Conservación del nombre de una tarifa inactiva, exclusión de tarifas inactivas en nuevas reservas y validación completa al reactivarlas (RN-16.4).

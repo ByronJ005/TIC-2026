@@ -142,6 +142,32 @@ describe('Rutas Components Tests', () => {
 
       expect(wrapper.text()).toContain('Origen y Destino no modificables')
       expect(wrapper.text()).toContain('Esta ruta tiene cooperativas, turnos o viajes asociados')
+      // Return route checkbox MUST be hidden in edit mode
+      expect(wrapper.find('[data-test="create-return-route-checkbox"]').exists()).toBe(false)
+    })
+
+    it('shows "Crear también la ruta de retorno" checked by default in creation mode and allows toggling (CP-65, CA-84.1)', async () => {
+      const wrapper = mount(RouteFormDialog, {
+        props: {
+          isOpen: true,
+          route: null,
+        },
+        global: {
+          stubs: {
+            LocalityCombobox: true,
+            RouteStopsEditor: true,
+            RouteTimeInput: true,
+          },
+        },
+      })
+
+      const checkbox = wrapper.find('[data-test="create-return-route-checkbox"]')
+      expect(checkbox.exists()).toBe(true)
+      expect((checkbox.element as HTMLInputElement).checked).toBe(true)
+      expect(wrapper.text()).toContain('Crear también la ruta de retorno')
+
+      await checkbox.setValue(false)
+      expect((checkbox.element as HTMLInputElement).checked).toBe(false)
     })
   })
 

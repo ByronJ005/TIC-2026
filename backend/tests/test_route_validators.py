@@ -88,6 +88,16 @@ def test_route_create_schema_valid():
     assert route_in.destination_id == 2
     assert route_in.name_suffix == "Vía Cuenca"
     assert len(route_in.stops) == 2
+    assert route_in.create_return_route is True
+
+    route_no_return = RouteCreate(
+        origin_id=1,
+        destination_id=2,
+        distance_km=Decimal("45.00"),
+        estimated_time_minutes=60,
+        create_return_route=False,
+    )
+    assert route_no_return.create_return_route is False
 
 
 def test_route_create_schema_same_origin_destination():

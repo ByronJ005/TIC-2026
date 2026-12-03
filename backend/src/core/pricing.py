@@ -8,7 +8,7 @@ PRICE_STEP = Decimal("0.05")
 CENT_QUANT = Decimal("0.01")
 CALC_QUANT = Decimal("0.0001")
 
-ADJUSTMENT_PCT_MIN = Decimal("-50.00")
+ADJUSTMENT_PCT_MIN = Decimal("1.00")
 ADJUSTMENT_PCT_MAX = Decimal("200.00")
 
 FARE_DISCOUNT_MIN = Decimal("1.00")
@@ -29,7 +29,7 @@ ERROR_PRICE_INVALID_NUMBER = "Ingrese un precio numérico válido"
 ERROR_PRICE_REASON_TOO_LONG = "El motivo no puede exceder los 150 caracteres"
 
 ERROR_ADJUSTMENT_PERCENTAGE_INVALID = (
-    "El porcentaje debe estar entre -50% y +200% y ser distinto de 0%"
+    "El porcentaje debe estar entre 1% y +200%"
 )
 ERROR_NO_ELIGIBLE_ROUTES_FOR_ADJUSTMENT = (
     "No existen rutas con precio vigente para aplicar un ajuste porcentual"
@@ -43,6 +43,19 @@ ERROR_ADJUSTMENT_PREVIEW_STALE = (
 )
 ERROR_ADJUSTMENT_OPERATION_DUPLICATED = (
     "Este identificador de operación ya fue procesado anteriormente"
+)
+ERROR_NO_REVERSIBLE_ADJUSTMENT = (
+    "No existe un ajuste porcentual masivo pendiente de reversión"
+)
+ERROR_ROLLBACK_ALREADY_PROCESSED = (
+    "Este ajuste porcentual masivo ya fue revertido anteriormente"
+)
+ERROR_ROLLBACK_PREVIEW_STALE = (
+    "Los precios o el estado de las rutas cambiaron después de generar la vista previa de reversión. "
+    "Por favor genere una nueva vista previa"
+)
+ERROR_NO_ELIGIBLE_ROUTES_FOR_ROLLBACK = (
+    "Ninguna ruta del último ajuste masivo es elegible para revertir porque fueron modificadas o desactivadas posteriormente"
 )
 
 ERROR_FARE_NAME_EMPTY = "El nombre de la tarifa no puede quedar vacío"
@@ -126,11 +139,11 @@ def calculate_adjusted_price(current_price: Decimal, percentage: Decimal) -> Tup
 
 
 def validate_adjustment_percentage(value: Any) -> Decimal:
-    """Validates bulk adjustment percentage in [-50, +200], != 0, up to 2 decimals."""
+    """Validates positive bulk adjustment percentage in [1, +200], up to 2 decimals."""
     dec = to_decimal(value, ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
     if not has_at_most_two_decimals(dec):
         raise ValueError(ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
-    if dec == Decimal("0") or dec < ADJUSTMENT_PCT_MIN or dec > ADJUSTMENT_PCT_MAX:
+    if dec < ADJUSTMENT_PCT_MIN or dec > ADJUSTMENT_PCT_MAX:
         raise ValueError(ERROR_ADJUSTMENT_PERCENTAGE_INVALID)
     return dec.quantize(CENT_QUANT)
 

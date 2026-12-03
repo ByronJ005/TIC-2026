@@ -11,10 +11,12 @@ MAX_BATCH_SIZE = 30
 
 MIN_ACTIVE_SEATS = 10
 
-ESTANDAR_MIN_SEATS = 30
+ESTANDAR_MIN_SEATS = 40
 ESTANDAR_MAX_SEATS = 45
-DOBLE_PISO_MIN_SEATS = 46
-DOBLE_PISO_MAX_SEATS = 80
+DOBLE_PISO_MIN_SEATS = 43
+DOBLE_PISO_MAX_SEATS = 64
+DOBLE_PISO_FIRST_FLOOR_MIN = 12
+DOBLE_PISO_FIRST_FLOOR_MAX = 16
 
 BRAND_MAX_LENGTH = 50
 MIN_MANUFACTURE_YEAR = 2000
@@ -52,10 +54,10 @@ ERROR_PLATE_BATCH_DUPLICATED = "La placa está repetida dentro del lote"
 ERROR_BUS_TYPE_INVALID = "El tipo de bus debe ser ESTANDAR o DOBLE_PISO"
 ERROR_SEAT_COUNT_INVALID = "La cantidad de asientos debe ser un número entero válido"
 ERROR_ESTANDAR_SEATS_OUT_OF_RANGE = (
-    "La capacidad de un bus estándar debe estar entre 30 y 45 asientos"
+    "La capacidad de un bus estándar debe estar entre 40 y 45 asientos"
 )
 ERROR_DOBLE_PISO_SEATS_OUT_OF_RANGE = (
-    "La capacidad de un bus de dos pisos debe estar entre 46 y 80 asientos"
+    "La capacidad de un bus de dos pisos debe estar entre 43 y 64 asientos"
 )
 ERROR_FIRST_FLOOR_NOT_ALLOWED = (
     "Un bus estándar no admite cantidad de asientos del primer piso"
@@ -64,7 +66,7 @@ ERROR_FIRST_FLOOR_REQUIRED = (
     "Debe indicar la cantidad de asientos del primer piso para un bus de dos pisos"
 )
 ERROR_FIRST_FLOOR_OUT_OF_RANGE = (
-    "Cada piso debe tener al menos un asiento (primer piso entre 1 y la capacidad menos 1)"
+    "El primer piso de un bus de dos pisos debe tener entre 12 y 16 asientos"
 )
 
 ERROR_BRAND_TOO_LONG = "La marca no puede exceder los 50 caracteres"
@@ -167,7 +169,10 @@ def validate_seat_structure(
         raise ValueError(ERROR_FIRST_FLOOR_REQUIRED)
 
     first_floor = _to_strict_int(first_floor_seat_count, ERROR_FIRST_FLOOR_OUT_OF_RANGE)
-    if first_floor < 1 or first_floor > total_seats - 1:
+    if (
+        first_floor < DOBLE_PISO_FIRST_FLOOR_MIN
+        or first_floor > DOBLE_PISO_FIRST_FLOOR_MAX
+    ):
         raise ValueError(ERROR_FIRST_FLOOR_OUT_OF_RANGE)
 
     return total_seats, first_floor

@@ -86,17 +86,21 @@ describe('Group 4.2 - Bus & Seat Validators', () => {
   })
 
   it('validates seat capacity by bus type and two-floor distribution', () => {
-    expect(getSeatCountError('ESTANDAR', 30)).toBeNull()
+    expect(getSeatCountError('ESTANDAR', 39)).toBe(ERROR_ESTANDAR_SEATS_OUT_OF_RANGE)
+    expect(getSeatCountError('ESTANDAR', 40)).toBeNull()
     expect(getSeatCountError('ESTANDAR', 45)).toBeNull()
     expect(getSeatCountError('ESTANDAR', 46)).toBe(ERROR_ESTANDAR_SEATS_OUT_OF_RANGE)
     expect(getFirstFloorError('ESTANDAR', 40, '')).toBeNull()
 
-    expect(getSeatCountError('DOBLE_PISO', 45)).toBe(ERROR_DOBLE_PISO_SEATS_OUT_OF_RANGE)
-    expect(getSeatCountError('DOBLE_PISO', 80)).toBeNull()
+    expect(getSeatCountError('DOBLE_PISO', 42)).toBe(ERROR_DOBLE_PISO_SEATS_OUT_OF_RANGE)
+    expect(getSeatCountError('DOBLE_PISO', 43)).toBeNull()
+    expect(getSeatCountError('DOBLE_PISO', 64)).toBeNull()
+    expect(getSeatCountError('DOBLE_PISO', 65)).toBe(ERROR_DOBLE_PISO_SEATS_OUT_OF_RANGE)
     expect(getFirstFloorError('DOBLE_PISO', 60, '')).toBe(ERROR_FIRST_FLOOR_REQUIRED)
-    expect(getFirstFloorError('DOBLE_PISO', 60, 0)).toBe(ERROR_FIRST_FLOOR_OUT_OF_RANGE)
-    expect(getFirstFloorError('DOBLE_PISO', 60, 60)).toBe(ERROR_FIRST_FLOOR_OUT_OF_RANGE)
-    expect(getFirstFloorError('DOBLE_PISO', 60, 20)).toBeNull()
+    expect(getFirstFloorError('DOBLE_PISO', 60, 11)).toBe(ERROR_FIRST_FLOOR_OUT_OF_RANGE)
+    expect(getFirstFloorError('DOBLE_PISO', 60, 17)).toBe(ERROR_FIRST_FLOOR_OUT_OF_RANGE)
+    expect(getFirstFloorError('DOBLE_PISO', 60, 12)).toBeNull()
+    expect(getFirstFloorError('DOBLE_PISO', 60, 16)).toBeNull()
   })
 
   it('validates batch limits and builds 2+2 deck rows with incomplete last row', () => {
