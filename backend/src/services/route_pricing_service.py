@@ -73,7 +73,7 @@ class RoutePricingService:
         self.repository = RoutePriceRepository(db)
         self.cooperativa_repo = CooperativaRepository(db)
         self.audit_service = AuditService(db)
-        self.trip_guard = trip_guard or get_trip_guard()
+        self.trip_guard = trip_guard or get_trip_guard(db)
         self.notification_service = notification_service or NotificationService(db)
 
     @staticmethod

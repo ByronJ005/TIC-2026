@@ -90,7 +90,7 @@ class BusService:
         self.seat_repo = BusSeatRepository(db)
         self.coop_repo = CooperativaRepository(db)
         self.audit_service = AuditService(db)
-        self.trip_guard = trip_guard or get_trip_guard()
+        self.trip_guard = trip_guard or get_trip_guard(db)
 
     # ------------------------------------------------------------------
     # Serialization helpers
@@ -825,20 +825,22 @@ class BusService:
             or target_first_floor != bus.first_floor_seat_count
         )
 
-        if structure_changed and self.trip_guard.bus_has_trip_history(bus.id):
-            self._record_rejected(
-                current_user=current_user,
-                cooperativa_id=cooperativa_id,
-                action="UPDATE_BUS",
-                entity=ENTITY_BUS,
-                entity_id=bus.id,
-                old_value=old_snapshot,
-                reason=ERROR_STRUCTURE_LOCKED,
-            )
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=ERROR_STRUCTURE_LOCKED,
-            )
+        if structure_changed:
+            self.db.query(Bus).filter(Bus.id == bus.id).with_for_update().first()
+            if self.trip_guard.bus_has_trip_history(bus.id):
+                self._record_rejected(
+                    current_user=current_user,
+                    cooperativa_id=cooperativa_id,
+                    action="UPDATE_BUS",
+                    entity=ENTITY_BUS,
+                    entity_id=bus.id,
+                    old_value=old_snapshot,
+                    reason=ERROR_STRUCTURE_LOCKED,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=ERROR_STRUCTURE_LOCKED,
+                )
 
         self._check_unique_number_and_plate(
             cooperativa_id=cooperativa_id,
@@ -1072,6 +1074,12 @@ class BusService:
 
         try:
             bus.status = target_status
+            if target_status == BUS_STATUS_INACTIVO:
+                from src.services.trip_contingency_service import TripContingencyService
+
+                TripContingencyService(
+                    self.db, trip_guard=self.trip_guard
+                ).handle_normal_bus_deactivation(bus, current_user)
             seats = self.seat_repo.list_by_bus(bus.id)
             active_count = sum(1 for s in seats if s.is_active)
             new_snapshot = self._serialize_bus_snapshot(bus, active_seats_count=active_count)
@@ -1209,6 +1217,14 @@ class BusService:
         try:
             seat.is_active = data.is_active
             new_snapshot = self._serialize_seat_snapshot(seat)
+            from src.services.trip_seat_service import TripSeatService
+
+            TripSeatService(self.db).sync_bus_seat_to_future_trips(
+                bus_id=bus.id,
+                seat_number=seat.seat_number,
+                is_active=data.is_active,
+                actor_user=current_user,
+            )
             self.db.add(
                 AuditLog(
                     user_id=current_user.id,

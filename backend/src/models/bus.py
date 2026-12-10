@@ -51,6 +51,7 @@ class Bus(Base):
         default=BusStatus.EN_SERVICIO.value,
         index=True,
     )
+    has_trip_history = Column(Boolean, nullable=False, default=False)
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,

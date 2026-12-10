@@ -23,7 +23,12 @@ from src.schemas.bus_schemas import (
     BusStatusUpdate,
     BusUpdate,
 )
+from src.schemas.trip_schemas import (
+    BusEmergencyDeactivationRequest,
+    BusEmergencyDeactivationResponse,
+)
 from src.services.bus_service import BusService
+from src.services.trip_contingency_service import TripContingencyService
 from src.services.trip_guard import TripReservationGuard, get_trip_guard
 
 router = APIRouter(
@@ -185,6 +190,29 @@ def change_bus_status(
 ) -> BusResponse:
     return service.change_status(
         cooperativa_id=current_user.cooperativa_id,
+        bus_id=bus_id,
+        data=data,
+        current_user=current_user,
+    )
+
+
+@router.post(
+    "/{bus_id}/baja-emergencia",
+    response_model=BusEmergencyDeactivationResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Ejecutar baja de emergencia de un bus con turno en curso",
+)
+def emergency_deactivate_bus(
+    bus_id: int,
+    data: BusEmergencyDeactivationRequest,
+    current_user: User = Depends(require_role("ADMIN_COOPERATIVA")),
+    active_user: User = Depends(require_active_cooperativa),
+    db: Session = Depends(get_db),
+    trip_guard: TripReservationGuard = Depends(get_trip_guard),
+) -> BusEmergencyDeactivationResponse:
+    return TripContingencyService(
+        db=db, trip_guard=trip_guard
+    ).execute_emergency_bus_deactivation(
         bus_id=bus_id,
         data=data,
         current_user=current_user,

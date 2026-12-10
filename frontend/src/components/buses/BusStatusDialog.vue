@@ -17,6 +17,9 @@ import {
   type OperationalBusStatus,
 } from '@/lib/bus-validators'
 import type { BusDeactivationImpactResponse, BusItem } from '@/services/buses.service'
+import type { BusEmergencyDeactivationPayload } from '@/services/buses.service'
+import { getEmergencyConfirmationError, getEmergencyReasonError } from '@/lib/turnos-validators'
+import '@/assets/css/turnos.css'
 
 export type BusStatusDialogMode = 'TOGGLE_OPERATIONAL' | 'DEACTIVATE' | 'REACTIVATE'
 
@@ -33,10 +36,14 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'confirm', targetStatus: BusStatus): void
+  (e: 'emergency', payload: BusEmergencyDeactivationPayload): void
 }>()
 
 const selectedReactivateStatus = ref<OperationalBusStatus | ''>('')
 const localValidationError = ref<string | null>(null)
+const emergencyOpen = ref(false)
+const emergencyReason = ref('')
+const confirmation = ref('')
 
 watch(
   () => [props.isOpen, props.mode, props.bus] as const,
@@ -44,6 +51,9 @@ watch(
     if (open) {
       selectedReactivateStatus.value = ''
       localValidationError.value = null
+      emergencyOpen.value = false
+      emergencyReason.value = ''
+      confirmation.value = ''
     }
   },
   { immediate: true },
@@ -79,6 +89,14 @@ function onConfirm() {
     return
   }
   emit('confirm', selectedReactivateStatus.value)
+}
+
+function onEmergency() {
+  localValidationError.value = getEmergencyReasonError(emergencyReason.value)
+    || getEmergencyConfirmationError(confirmation.value)
+  if (!localValidationError.value) {
+    emit('emergency', { reason: emergencyReason.value.trim(), confirmation_text: confirmation.value.trim() })
+  }
 }
 </script>
 
@@ -165,11 +183,19 @@ function onConfirm() {
           >
             <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              No se puede desactivar el bus porque tiene un <strong>turno en curso</strong> actualmente. Espere a que finalice el viaje.
+              El bus tiene un <strong>turno en curso</strong>. La baja de emergencia interrumpirá ese turno.
             </span>
           </div>
 
-          <template v-else>
+          <div v-if="impact?.has_in_progress_trip" class="turnos-fields space-y-3">
+            <Button v-if="!emergencyOpen" variant="outline" type="button" @click="emergencyOpen = true">Baja de emergencia</Button>
+            <template v-else>
+              <label>Motivo de emergencia <textarea v-model="emergencyReason" maxlength="200" rows="2" /></label>
+              <label>Escriba CONFIRMAR <input v-model="confirmation" type="text" autocomplete="off" /></label>
+            </template>
+          </div>
+
+          <template v-else-if="!isLoadingImpact">
             <p class="text-muted-foreground">
               ¿Confirma dar de baja lógica al bus <strong class="text-foreground">#{{ bus.bus_number }} ({{ bus.plate }})</strong>? Se conservará toda su información histórica y configuración de asientos.
             </p>
@@ -264,6 +290,14 @@ function onConfirm() {
           Cancelar
         </Button>
         <Button
+          v-if="emergencyOpen"
+          type="button"
+          variant="destructive"
+          :disabled="isSubmitting"
+          @click="onEmergency"
+        >Confirmar baja de emergencia</Button>
+        <Button
+          v-else
           type="button"
           :variant="mode === 'DEACTIVATE' ? 'destructive' : 'default'"
           class="rounded-xl gap-2 cursor-pointer"

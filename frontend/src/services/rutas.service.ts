@@ -27,6 +27,10 @@ export interface Route {
   description?: string | null
   current_price?: string | number | null
   is_active: boolean
+  is_suspended?: boolean
+  suspended_reason?: string | null
+  suspension_estimated_end?: string | null
+  suspended_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -94,6 +98,19 @@ export interface RouteFilters {
   size?: number
 }
 
+export interface RouteSuspensionPayload {
+  reason: string
+  estimated_end_date?: string | null
+  emergency?: boolean
+  confirmation_text?: string | null
+}
+
+export interface RouteEmergencyDeactivation {
+  emergency: true
+  reason: string
+  confirmation_text: string
+}
+
 // -------------------------------------------------------------
 // General Routes (ADMIN_GENERAL)
 // -------------------------------------------------------------
@@ -120,10 +137,24 @@ export async function updateGeneralRouteEstado(
   routeId: number,
   isActive: boolean,
   confirm: boolean = false,
+  emergency?: RouteEmergencyDeactivation,
 ): Promise<RouteDetail> {
   return apiClient<RouteDetail>(`/rutas-generales/${routeId}/estado`, 'PATCH', {
-    body: { is_active: isActive, confirm },
+    body: { is_active: isActive, confirm, ...emergency },
   })
+}
+
+export async function suspendGeneralRoute(
+  routeId: number,
+  payload: RouteSuspensionPayload,
+): Promise<RouteDetail> {
+  return apiClient<RouteDetail>(`/rutas-generales/${routeId}/suspender`, 'POST', {
+    body: payload,
+  })
+}
+
+export async function liftGeneralRouteSuspension(routeId: number): Promise<RouteDetail> {
+  return apiClient<RouteDetail>(`/rutas-generales/${routeId}/levantar-suspension`, 'POST')
 }
 
 export async function getSpecificRoutesSupervision(): Promise<CooperativaRoutesGroup[]> {
@@ -156,9 +187,10 @@ export async function updateAdoptionEstado(
   adoptionId: number,
   isActive: boolean,
   confirm: boolean = false,
+  emergency?: RouteEmergencyDeactivation,
 ): Promise<CooperativaGeneralRoute> {
   return apiClient<CooperativaGeneralRoute>(`/rutas-cooperativa/generales/${adoptionId}/estado`, 'PATCH', {
-    body: { is_active: isActive, confirm },
+    body: { is_active: isActive, confirm, ...emergency },
   })
 }
 
@@ -178,8 +210,25 @@ export async function updateSpecificRouteEstado(
   routeId: number,
   isActive: boolean,
   confirm: boolean = false,
+  emergency?: RouteEmergencyDeactivation,
 ): Promise<RouteDetail> {
   return apiClient<RouteDetail>(`/rutas-cooperativa/especificas/${routeId}/estado`, 'PATCH', {
-    body: { is_active: isActive, confirm },
+    body: { is_active: isActive, confirm, ...emergency },
   })
+}
+
+export async function suspendSpecificRoute(
+  routeId: number,
+  payload: RouteSuspensionPayload,
+): Promise<RouteDetail> {
+  return apiClient<RouteDetail>(`/rutas-cooperativa/especificas/${routeId}/suspender`, 'POST', {
+    body: payload,
+  })
+}
+
+export async function liftSpecificRouteSuspension(routeId: number): Promise<RouteDetail> {
+  return apiClient<RouteDetail>(
+    `/rutas-cooperativa/especificas/${routeId}/levantar-suspension`,
+    'POST',
+  )
 }

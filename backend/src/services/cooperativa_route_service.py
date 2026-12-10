@@ -41,7 +41,7 @@ class CooperativaRouteService:
         self.route_repo = RouteRepository(db)
         self.locality_repo = LocalityRepository(db)
         self.audit_service = AuditService(db)
-        self.trip_guard = trip_guard or get_trip_guard()
+        self.trip_guard = trip_guard or get_trip_guard(db)
         self.notification_service = notification_service or NotificationService(db)
 
     def _resolve_route_name(
@@ -55,31 +55,43 @@ class CooperativaRouteService:
             return f"{base} {suffix.strip()}"
         return base
 
+    def _has_route_associations(self, route_id: int) -> bool:
+        hist_fn = getattr(self.trip_guard, "route_has_trip_or_frequency_history", None)
+        if callable(hist_fn) and hist_fn(route_id):
+            return True
+        report = self.trip_guard.check_active_trips_or_reservations(route_id)
+        return report.has_active_trips_or_reservations
+
+    @staticmethod
+    def _to_route_response(r: Route) -> RouteResponse:
+        return RouteResponse(
+            id=r.id,
+            cooperativa_id=r.cooperativa_id,
+            origin_id=r.origin_id,
+            destination_id=r.destination_id,
+            origin_name=r.origin.name if r.origin else None,
+            destination_name=r.destination.name if r.destination else None,
+            name=r.name,
+            name_suffix=r.name_suffix,
+            distance_km=r.distance_km,
+            estimated_time_minutes=r.estimated_time_minutes,
+            description=r.description,
+            current_price=r.current_price,
+            is_active=r.is_active,
+            is_suspended=bool(r.is_suspended),
+            suspended_reason=r.suspended_reason,
+            suspension_estimated_end=r.suspension_estimated_end,
+            suspended_at=r.suspended_at,
+            created_at=r.created_at,
+            updated_at=r.updated_at,
+        )
+
     # -------------------------------------------------------------
     # Adopted General Routes
     # -------------------------------------------------------------
     def list_available_general_routes(self, cooperativa_id: int) -> List[RouteResponse]:
         routes = self.adoption_repo.list_available_general_routes(cooperativa_id)
-        return [
-            RouteResponse(
-                id=r.id,
-                cooperativa_id=r.cooperativa_id,
-                origin_id=r.origin_id,
-                destination_id=r.destination_id,
-                origin_name=r.origin.name if r.origin else None,
-                destination_name=r.destination.name if r.destination else None,
-                name=r.name,
-                name_suffix=r.name_suffix,
-                distance_km=r.distance_km,
-                estimated_time_minutes=r.estimated_time_minutes,
-                description=r.description,
-                current_price=r.current_price,
-                is_active=r.is_active,
-                created_at=r.created_at,
-                updated_at=r.updated_at,
-            )
-            for r in routes
-        ]
+        return [self._to_route_response(r) for r in routes]
 
     def list_adopted_general_routes(
         self, cooperativa_id: int
@@ -88,23 +100,7 @@ class CooperativaRouteService:
         result = []
         for a in adoptions:
             r = a.route
-            r_resp = RouteResponse(
-                id=r.id,
-                cooperativa_id=r.cooperativa_id,
-                origin_id=r.origin_id,
-                destination_id=r.destination_id,
-                origin_name=r.origin.name if r.origin else None,
-                destination_name=r.destination.name if r.destination else None,
-                name=r.name,
-                name_suffix=r.name_suffix,
-                distance_km=r.distance_km,
-                estimated_time_minutes=r.estimated_time_minutes,
-                description=r.description,
-                current_price=r.current_price,
-                is_active=r.is_active,
-                created_at=r.created_at,
-                updated_at=r.updated_at,
-            )
+            r_resp = self._to_route_response(r)
             result.append(
                 CooperativaGeneralRouteResponse(
                     id=a.id,
@@ -207,7 +203,7 @@ class CooperativaRouteService:
         # Deactivation rule: check guard
         elif not data.is_active and adoption.is_active:
             report = self.trip_guard.check_active_trips_or_reservations(adoption.route_id)
-            if report.has_active_trips_or_reservations and not data.confirm:
+            if report.has_active_trips_or_reservations and not data.confirm and not data.emergency:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail={
@@ -216,6 +212,21 @@ class CooperativaRouteService:
                         "report": report.model_dump(),
                     },
                 )
+
+            from src.services.trip_contingency_service import TripContingencyService
+
+            TripContingencyService(
+                self.db,
+                trip_guard=self.trip_guard,
+                notification_service=self.notification_service,
+            ).apply_route_deactivation_effects(
+                route=adoption.route,
+                current_user=current_user,
+                scope_cooperativa_id=cooperativa_id,
+                emergency=bool(data.emergency),
+                reason=data.reason,
+                confirmation_text=data.confirmation_text,
+            )
 
             adoption.is_active = False
             self.adoption_repo.update(adoption)
@@ -231,23 +242,7 @@ class CooperativaRouteService:
             )
 
         r = adoption.route
-        r_resp = RouteResponse(
-            id=r.id,
-            cooperativa_id=r.cooperativa_id,
-            origin_id=r.origin_id,
-            destination_id=r.destination_id,
-            origin_name=r.origin.name if r.origin else None,
-            destination_name=r.destination.name if r.destination else None,
-            name=r.name,
-            name_suffix=r.name_suffix,
-            distance_km=r.distance_km,
-            estimated_time_minutes=r.estimated_time_minutes,
-            description=r.description,
-            current_price=r.current_price,
-            is_active=r.is_active,
-            created_at=r.created_at,
-            updated_at=r.updated_at,
-        )
+        r_resp = self._to_route_response(r)
         return CooperativaGeneralRouteResponse(
             id=adoption.id,
             cooperativa_id=adoption.cooperativa_id,
@@ -268,26 +263,7 @@ class CooperativaRouteService:
             .order_by(Route.created_at.desc())
             .all()
         )
-        return [
-            RouteResponse(
-                id=r.id,
-                cooperativa_id=r.cooperativa_id,
-                origin_id=r.origin_id,
-                destination_id=r.destination_id,
-                origin_name=r.origin.name if r.origin else None,
-                destination_name=r.destination.name if r.destination else None,
-                name=r.name,
-                name_suffix=r.name_suffix,
-                distance_km=r.distance_km,
-                estimated_time_minutes=r.estimated_time_minutes,
-                description=r.description,
-                current_price=r.current_price,
-                is_active=r.is_active,
-                created_at=r.created_at,
-                updated_at=r.updated_at,
-            )
-            for r in routes
-        ]
+        return [self._to_route_response(r) for r in routes]
 
     def create_specific_route(
         self,
@@ -428,9 +404,8 @@ class CooperativaRouteService:
                 detail="Ruta específica no encontrada",
             )
 
-        # Check trips guard
-        report = self.trip_guard.check_active_trips_or_reservations(route.id)
-        has_associations = report.has_active_trips_or_reservations
+        # Check trips & historical frequency/trip guard
+        has_associations = self._has_route_associations(route.id)
 
         new_origin_id = data.origin_id if data.origin_id is not None else route.origin_id
         new_destination_id = (
@@ -526,7 +501,7 @@ class CooperativaRouteService:
 
         if not data.is_active and route.is_active:
             report = self.trip_guard.check_active_trips_or_reservations(route.id)
-            if report.has_active_trips_or_reservations and not data.confirm:
+            if report.has_active_trips_or_reservations and not data.confirm and not data.emergency:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail={
@@ -535,7 +510,28 @@ class CooperativaRouteService:
                         "report": report.model_dump(),
                     },
                 )
+
+            from src.services.trip_contingency_service import TripContingencyService
+
+            TripContingencyService(
+                self.db,
+                trip_guard=self.trip_guard,
+                notification_service=self.notification_service,
+            ).apply_route_deactivation_effects(
+                route=route,
+                current_user=current_user,
+                scope_cooperativa_id=cooperativa_id,
+                emergency=bool(data.emergency),
+                reason=data.reason,
+                confirmation_text=data.confirmation_text,
+            )
+
             route.is_active = False
+            route.is_suspended = False
+            route.suspended_reason = None
+            route.suspension_estimated_end = None
+            route.suspended_at = None
+            route.suspended_by_user_id = None
             self.route_repo.update(route)
 
             self.audit_service.record(
@@ -574,8 +570,7 @@ class CooperativaRouteService:
                 detail="Ruta específica no encontrada",
             )
 
-        report = self.trip_guard.check_active_trips_or_reservations(route.id)
-        has_associations = report.has_active_trips_or_reservations
+        has_associations = self._has_route_associations(route.id)
 
         stops_resp = [
             RouteStopResponse(
@@ -603,8 +598,52 @@ class CooperativaRouteService:
             description=route.description,
             current_price=route.current_price,
             is_active=route.is_active,
+            is_suspended=bool(route.is_suspended),
+            suspended_reason=route.suspended_reason,
+            suspension_estimated_end=route.suspension_estimated_end,
+            suspended_at=route.suspended_at,
             created_at=route.created_at,
             updated_at=route.updated_at,
             stops=stops_resp,
             has_associations=has_associations,
         )
+
+    def suspend_specific_route(
+        self,
+        cooperativa_id: int,
+        route_id: int,
+        data: object,
+        current_user: User,
+    ) -> RouteDetailResponse:
+        from src.services.trip_contingency_service import TripContingencyService
+
+        TripContingencyService(
+            self.db,
+            trip_guard=self.trip_guard,
+            notification_service=self.notification_service,
+        ).suspend_route(
+            route_id=route_id,
+            data=data,  # type: ignore[arg-type]
+            current_user=current_user,
+            is_general_route=False,
+        )
+        return self.get_specific_route_detail(cooperativa_id, route_id)
+
+    def lift_specific_route_suspension(
+        self,
+        cooperativa_id: int,
+        route_id: int,
+        current_user: User,
+    ) -> RouteDetailResponse:
+        from src.services.trip_contingency_service import TripContingencyService
+
+        TripContingencyService(
+            self.db,
+            trip_guard=self.trip_guard,
+            notification_service=self.notification_service,
+        ).lift_route_suspension(
+            route_id=route_id,
+            current_user=current_user,
+            is_general_route=False,
+        )
+        return self.get_specific_route_detail(cooperativa_id, route_id)

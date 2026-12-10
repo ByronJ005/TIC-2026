@@ -2,6 +2,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -44,6 +45,15 @@ class Route(Base):
     description = Column(String(100), nullable=True)
     current_price = Column(Numeric(5, 2), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
+    is_suspended = Column(Boolean, nullable=False, default=False)
+    suspended_reason = Column(String(200), nullable=True)
+    suspension_estimated_end = Column(Date, nullable=True)
+    suspended_at = Column(DateTime(timezone=True), nullable=True)
+    suspended_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,

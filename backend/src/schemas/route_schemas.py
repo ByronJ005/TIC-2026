@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from src.core.datetime_utils import ecuador_today
 from decimal import Decimal
 from typing import Any, List, Optional
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
@@ -160,6 +161,9 @@ class RouteUpdate(BaseModel):
 class RouteEstadoUpdate(BaseModel):
     is_active: bool
     confirm: Optional[bool] = False
+    emergency: bool = False
+    reason: Optional[str] = None
+    confirmation_text: Optional[str] = None
 
 
 class RouteResponse(BaseModel):
@@ -178,8 +182,22 @@ class RouteResponse(BaseModel):
     description: Optional[str] = None
     current_price: Optional[Decimal] = None
     is_active: bool
+    is_suspended: bool = False
+    suspended_reason: Optional[str] = None
+    suspension_estimated_end: Optional[date] = None
+    suspended_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
+
+    @model_validator(mode="after")
+    def _resolve_effective_suspension(self) -> "RouteResponse":
+        if (
+            self.is_suspended
+            and self.suspension_estimated_end is not None
+            and ecuador_today() >= self.suspension_estimated_end
+        ):
+            self.is_suspended = False
+        return self
 
 
 class RouteDetailResponse(RouteResponse):
@@ -225,3 +243,6 @@ class AdoptGeneralRoutesRequest(BaseModel):
 class AdoptGeneralRouteEstadoUpdate(BaseModel):
     is_active: bool
     confirm: Optional[bool] = False
+    emergency: bool = False
+    reason: Optional[str] = None
+    confirmation_text: Optional[str] = None

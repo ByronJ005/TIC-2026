@@ -37,7 +37,7 @@ class RouteService:
         self.repository = RouteRepository(db)
         self.locality_repo = LocalityRepository(db)
         self.audit_service = AuditService(db)
-        self.trip_guard = trip_guard or get_trip_guard()
+        self.trip_guard = trip_guard or get_trip_guard(db)
         self.notification_service = notification_service or NotificationService(db)
 
     def _resolve_route_name(
@@ -56,9 +56,13 @@ class RouteService:
         Returns True if the route has associations:
         - adoptions by cooperatives (for general routes)
         - active trips or reservations (via trip_guard)
+        - any historical trip or frequency (via trip_guard.route_has_trip_or_frequency_history)
         """
         adoptions_count = self.repository.count_adoptions(route_id)
         if adoptions_count > 0:
+            return True
+        hist_fn = getattr(self.trip_guard, "route_has_trip_or_frequency_history", None)
+        if callable(hist_fn) and hist_fn(route_id):
             return True
         report = self.trip_guard.check_active_trips_or_reservations(route_id)
         return report.has_active_trips_or_reservations
@@ -298,7 +302,7 @@ class RouteService:
         if not data.is_active and route.is_active:
             # Check trips / reservations guard
             report = self.trip_guard.check_active_trips_or_reservations(route.id)
-            if report.has_active_trips_or_reservations and not data.confirm:
+            if report.has_active_trips_or_reservations and not data.confirm and not data.emergency:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail={
@@ -308,44 +312,69 @@ class RouteService:
                     },
                 )
 
-            # Deactivate route
+            from src.services.trip_contingency_service import TripContingencyService
+
+            per_coop_impact = TripContingencyService(
+                self.db,
+                trip_guard=self.trip_guard,
+                notification_service=self.notification_service,
+            ).apply_route_deactivation_effects(
+                route=route,
+                current_user=current_user,
+                scope_cooperativa_id=None,
+                emergency=bool(data.emergency),
+                reason=data.reason,
+                confirmation_text=data.confirmation_text,
+            )
+
+            # Deactivate route & clear any active suspension
             route.is_active = False
+            route.is_suspended = False
+            route.suspended_reason = None
+            route.suspension_estimated_end = None
+            route.suspended_at = None
+            route.suspended_by_user_id = None
             self.repository.update(route)
 
             # Cascade deactivate adoptions
             affected_coop_ids = self.repository.deactivate_cascade_adoptions(route.id)
+            all_target_coops = sorted(set(affected_coop_ids) | set(per_coop_impact.keys()))
 
             # Notify active admins of affected cooperatives
-            if affected_coop_ids:
+            if all_target_coops:
                 admin_users = (
                     self.db.query(User)
                     .filter(
-                        User.cooperativa_id.in_(affected_coop_ids),
+                        User.cooperativa_id.in_(all_target_coops),
                         User.is_active.is_(True),
                     )
                     .all()
                 )
-                admin_ids = [
-                    u.id
-                    for u in admin_users
-                    if any(
-                        (r.value if hasattr(r, "value") else str(r)) == UserRole.ADMIN_COOPERATIVA.value
-                        for r in (u.roles or [])
-                    )
-                ]
-                if admin_ids:
-                    title = "Ruta General Desactivada"
-                    msg = (
-                        f"La ruta general '{route.name}' ha sido desactivada por la administración del terminal. "
-                        "Sus asociaciones han sido deshabilitadas."
-                    )
-                    self.notification_service.notify_users(
-                        user_ids=admin_ids,
-                        title=title,
-                        message=msg,
-                        email_subject=f"Aviso Terminal: Ruta '{route.name}' Desactivada",
-                        email_body=msg,
-                    )
+                for cid in all_target_coops:
+                    admin_ids = [
+                        u.id
+                        for u in admin_users
+                        if u.cooperativa_id == cid
+                        and any(
+                            (r.value if hasattr(r, "value") else str(r))
+                            == UserRole.ADMIN_COOPERATIVA.value
+                            for r in (u.roles or [])
+                        )
+                    ]
+                    if admin_ids:
+                        f_cnt, t_cnt = per_coop_impact.get(cid, (0, 0))
+                        title = "Ruta General Desactivada"
+                        msg = (
+                            f"La ruta general '{route.name}' ha sido desactivada por la administración del terminal. "
+                            f"Sus asociaciones han sido deshabilitadas ({f_cnt} frecuencias desactivadas, {t_cnt} turnos cancelados)."
+                        )
+                        self.notification_service.notify_users(
+                            user_ids=admin_ids,
+                            title=title,
+                            message=msg,
+                            email_subject=f"Aviso Terminal: Ruta '{route.name}' Desactivada",
+                            email_body=msg,
+                        )
 
             self.audit_service.record(
                 user_id=current_user.id,
@@ -408,11 +437,53 @@ class RouteService:
             description=route.description,
             current_price=route.current_price,
             is_active=route.is_active,
+            is_suspended=bool(route.is_suspended),
+            suspended_reason=route.suspended_reason,
+            suspension_estimated_end=route.suspension_estimated_end,
+            suspended_at=route.suspended_at,
             created_at=route.created_at,
             updated_at=route.updated_at,
             stops=stops_resp,
             has_associations=has_associations,
         )
+
+    def suspend_general_route(
+        self,
+        route_id: int,
+        data: Any,
+        current_user: User,
+    ) -> RouteDetailResponse:
+        from src.services.trip_contingency_service import TripContingencyService
+
+        TripContingencyService(
+            self.db,
+            trip_guard=self.trip_guard,
+            notification_service=self.notification_service,
+        ).suspend_route(
+            route_id=route_id,
+            data=data,
+            current_user=current_user,
+            is_general_route=True,
+        )
+        return self.get_route_detail(route_id)
+
+    def lift_general_route_suspension(
+        self,
+        route_id: int,
+        current_user: User,
+    ) -> RouteDetailResponse:
+        from src.services.trip_contingency_service import TripContingencyService
+
+        TripContingencyService(
+            self.db,
+            trip_guard=self.trip_guard,
+            notification_service=self.notification_service,
+        ).lift_route_suspension(
+            route_id=route_id,
+            current_user=current_user,
+            is_general_route=True,
+        )
+        return self.get_route_detail(route_id)
 
     def list_general_routes(
         self,
@@ -452,6 +523,10 @@ class RouteService:
                     description=r.description,
                     current_price=r.current_price,
                     is_active=r.is_active,
+                    is_suspended=bool(r.is_suspended),
+                    suspended_reason=r.suspended_reason,
+                    suspension_estimated_end=r.suspension_estimated_end,
+                    suspended_at=r.suspended_at,
                     created_at=r.created_at,
                     updated_at=r.updated_at,
                 )
@@ -484,6 +559,10 @@ class RouteService:
                     description=r.description,
                     current_price=r.current_price,
                     is_active=r.is_active,
+                    is_suspended=bool(r.is_suspended),
+                    suspended_reason=r.suspended_reason,
+                    suspension_estimated_end=r.suspension_estimated_end,
+                    suspended_at=r.suspended_at,
                     created_at=r.created_at,
                     updated_at=r.updated_at,
                 )

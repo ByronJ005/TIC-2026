@@ -14,6 +14,7 @@ from src.schemas.route_schemas import (
     RouteResponse,
     RouteUpdate,
 )
+from src.schemas.trip_schemas import RouteSuspensionRequest
 from src.services.route_service import RouteService
 
 router = APIRouter(prefix="/rutas-generales", tags=["Rutas Generales"])
@@ -109,6 +110,42 @@ def update_general_route_estado(
     return service.update_general_route_estado(
         route_id=route_id,
         data=data,
+        current_user=current_user,
+    )
+
+
+@router.post(
+    "/{route_id}/suspender",
+    response_model=RouteDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Suspender temporalmente una ruta general",
+)
+def suspend_general_route(
+    route_id: int,
+    data: RouteSuspensionRequest,
+    current_user: User = Depends(require_role("ADMIN_GENERAL")),
+    service: RouteService = Depends(get_route_service),
+) -> RouteDetailResponse:
+    return service.suspend_general_route(
+        route_id=route_id,
+        data=data,
+        current_user=current_user,
+    )
+
+
+@router.post(
+    "/{route_id}/levantar-suspension",
+    response_model=RouteDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Levantar suspensión temporal de una ruta general",
+)
+def lift_general_route_suspension(
+    route_id: int,
+    current_user: User = Depends(require_role("ADMIN_GENERAL")),
+    service: RouteService = Depends(get_route_service),
+) -> RouteDetailResponse:
+    return service.lift_general_route_suspension(
+        route_id=route_id,
         current_user=current_user,
     )
 

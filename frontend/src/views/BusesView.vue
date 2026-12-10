@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   AlertCircle,
   Armchair,
@@ -29,6 +30,7 @@ import type {
   BusBatchPayload,
   BusCreatePayload,
   BusDeactivationImpactResponse,
+  BusEmergencyDeactivationPayload,
   BusItem,
   BusUpdatePayload,
 } from '@/services/buses.service'
@@ -37,6 +39,7 @@ import { useBusesStore } from '@/stores/buses.store'
 
 const authStore = useAuthStore()
 const busesStore = useBusesStore()
+const router = useRouter()
 
 const cooperativaId = computed(() => authStore.user?.cooperativa_id ?? 0)
 const busesListRef = computed(() => busesStore.buses)
@@ -70,6 +73,7 @@ const deactivationImpact = ref<BusDeactivationImpactResponse | null>(null)
 const isLoadingImpact = ref(false)
 const isUpdatingStatus = ref(false)
 const statusSubmitError = ref<string | null>(null)
+const emergencyAffectedCount = ref(0)
 
 // Seat map dialog state
 const isSeatMapOpen = ref(false)
@@ -182,9 +186,27 @@ async function handleConfirmStatus(targetStatus: BusStatus) {
       selectedBusForStatus.value.status,
     )
     isStatusDialogOpen.value = false
+    if (targetStatus === 'INACTIVO' && deactivationImpact.value?.future_trips_count) {
+      await router.push({ name: 'turnos-afectados' })
+    }
   } catch (err: unknown) {
     const apiErr = err as ApiError | undefined
     statusSubmitError.value = apiErr?.message || 'No se pudo cambiar el estado del bus'
+  } finally {
+    isUpdatingStatus.value = false
+  }
+}
+
+async function handleEmergency(payload: BusEmergencyDeactivationPayload) {
+  if (!selectedBusForStatus.value) return
+  isUpdatingStatus.value = true
+  statusSubmitError.value = null
+  try {
+    const result = await busesStore.executeEmergencyDeactivation(selectedBusForStatus.value.id, payload)
+    emergencyAffectedCount.value = result.affected_future_trip_count
+    isStatusDialogOpen.value = false
+  } catch (err) {
+    statusSubmitError.value = (err as ApiError | undefined)?.message || 'No se pudo ejecutar la baja de emergencia'
   } finally {
     isUpdatingStatus.value = false
   }
@@ -658,7 +680,16 @@ function statusBadgeClasses(status: BusStatus): string {
       :submit-error="statusSubmitError"
       @close="isStatusDialogOpen = false"
       @confirm="handleConfirmStatus"
+      @emergency="handleEmergency"
     />
+
+    <section v-if="emergencyAffectedCount" aria-label="Resultado de la baja de emergencia"
+      class="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-4">
+      <span class="text-sm">{{ emergencyAffectedCount }} turnos futuros afectados</span>
+      <Button as-child variant="outline">
+        <RouterLink :to="{ name: 'turnos-afectados' }">Resolver turnos afectados</RouterLink>
+      </Button>
+    </section>
 
     <BusSeatMapDialog
       :is-open="isSeatMapOpen"

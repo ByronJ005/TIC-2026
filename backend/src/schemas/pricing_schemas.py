@@ -324,5 +324,7 @@ class CooperativaFareResponse(BaseModel):
     requires_verification: bool
     conditions: Optional[str] = None
     is_active: bool
+    cleared_frequencies_count: int = 0
+    cleared_trips_count: int = 0
     created_at: datetime
     updated_at: datetime
