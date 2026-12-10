@@ -49,6 +49,7 @@ env.bak/
 venv.bak/
 bin/
 lib/
+!/frontend/src/lib/
 include/
 
 # Paquetes y distribuciones
@@ -157,3 +158,5 @@ ehthumbs.db
 ehthumbs_vista.db
 desktop.ini
 $RECYCLE.BIN/
+
+.obsidian/

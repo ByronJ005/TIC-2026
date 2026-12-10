@@ -5,7 +5,6 @@ from src.services.trip_guard import (
     BusDeactivationImpact,
     NoopTripReservationGuard,
     TripReservationGuard,
-    get_trip_guard,
 )
 
 
@@ -26,6 +25,9 @@ class FakeBusGuard:
 
     def check_active_trips_or_reservations(self, route_id: int) -> ActiveTripsReport:
         return ActiveTripsReport()
+
+    def route_has_trip_or_frequency_history(self, route_id: int) -> bool:
+        return False
 
     def get_affected_passengers_for_routes(self, route_ids: List[int]) -> List[int]:
         return []
@@ -56,8 +58,7 @@ def _consume_guard(guard: TripReservationGuard, bus_id: int) -> tuple[bool, BusD
 
 
 def test_noop_guard_reports_no_bus_or_seat_associations():
-    guard = get_trip_guard()
-    assert isinstance(guard, NoopTripReservationGuard)
+    guard = NoopTripReservationGuard()
 
     has_history, impact, seat_reserved = _consume_guard(guard, bus_id=10)
     assert has_history is False
@@ -66,6 +67,7 @@ def test_noop_guard_reports_no_bus_or_seat_associations():
     assert impact.affected_reservations_count == 0
     assert impact.has_future_impact is False
     assert seat_reserved is False
+    assert guard.route_has_trip_or_frequency_history(route_id=99) is False
 
 
 def test_injected_fake_guard_reports_simulated_bus_impact():

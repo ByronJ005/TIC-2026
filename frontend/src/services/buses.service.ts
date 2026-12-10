@@ -119,6 +119,21 @@ export interface BusDeactivationImpactResponse {
   affected_reservations_count: number
 }
 
+export interface BusEmergencyDeactivationPayload {
+  reason: string
+  confirmation_text: string
+}
+
+export interface BusEmergencyDeactivationResponse {
+  bus_id: number
+  bus_number: number
+  plate: string
+  new_bus_status: BusStatus
+  interrupted_trip_ids: number[]
+  affected_future_trip_count: number
+  can_create_rescue: boolean
+}
+
 export async function getBuses(filters: BusListFilters = {}): Promise<BusListResponse> {
   const params: Record<string, string | number | boolean> = {}
   if (filters.search?.trim()) params.search = filters.search.trim()
@@ -163,6 +178,17 @@ export async function getBusDeactivationImpact(
   return apiClient<BusDeactivationImpactResponse>(
     `/buses/${busId}/impacto-desactivacion`,
     'GET',
+  )
+}
+
+export async function emergencyDeactivateBus(
+  busId: number,
+  payload: BusEmergencyDeactivationPayload,
+): Promise<BusEmergencyDeactivationResponse> {
+  return apiClient<BusEmergencyDeactivationResponse>(
+    `/buses/${busId}/baja-emergencia`,
+    'POST',
+    { body: payload },
   )
 }
 

@@ -2,12 +2,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   AlertCircle,
-  AlertTriangle,
   Building2,
   CheckCircle2,
   Eye,
   Loader2,
+  Pause,
   Pencil,
+  Play,
   Plus,
   Power,
   RefreshCw,
@@ -17,6 +18,8 @@ import {
 import { Button } from '@/components/ui/button'
 import GeneralRoutesPickerModal from '@/components/rutas/GeneralRoutesPickerModal.vue'
 import RouteFormDialog from '@/components/rutas/RouteFormDialog.vue'
+import RouteSuspensionDialog from '@/components/rutas/RouteSuspensionDialog.vue'
+import RouteDeactivationDialog from '@/components/rutas/RouteDeactivationDialog.vue'
 import RouteDetailDialog from '@/components/rutas/RouteDetailDialog.vue'
 import { useAuthStore } from '@/stores/auth.store'
 import { useRutasStore } from '@/stores/rutas.store'
@@ -26,6 +29,8 @@ import type { Route, RouteCreatePayload, RouteDetail } from '@/services/rutas.se
 
 const authStore = useAuthStore()
 const rutasStore = useRutasStore()
+const routeForSuspension = ref<Route | null>(null)
+const adoptionToDeactivate = ref<{ id: number; name: string } | null>(null)
 
 const cooperativaId = computed(() => authStore.user?.cooperativa_id ?? 0)
 const cooperativaNombre = ref('')
@@ -124,9 +129,17 @@ async function handleFormSubmit(payload: RouteCreatePayload) {
   await loadData()
 }
 
-async function handleToggleAdoptedStatus(adoptionId: number, currentActive: boolean) {
+async function handleToggleAdoptedStatus(adoptionId: number, currentActive: boolean, name: string) {
   if (!cooperativaId.value) return
-  await rutasStore.toggleAdoptionEstado(adoptionId, !currentActive)
+  if (currentActive) {
+    adoptionToDeactivate.value = { id: adoptionId, name }
+    return
+  }
+  try {
+    await rutasStore.toggleAdoptionEstado(adoptionId, true)
+  } catch (cause) {
+    rutasStore.error = (cause as { message?: string })?.message || 'No se pudo reactivar la ruta adoptada'
+  }
 }
 
 function handleToggleSpecificStatusClick(routeItem: Route) {
@@ -138,16 +151,16 @@ function handleToggleSpecificStatusClick(routeItem: Route) {
   }
 }
 
-async function confirmToggleSpecificStatus(targetStatus?: boolean) {
+async function confirmToggleSpecificStatus() {
   if (!routeToToggle.value || !cooperativaId.value) return
   isTogglingStatus.value = true
-  const newStatus = targetStatus !== undefined ? targetStatus : !routeToToggle.value.is_active
   try {
-    await rutasStore.toggleSpecificRouteEstado(routeToToggle.value.id, newStatus, true)
-    isConfirmDeactivateOpen.value = false
+    await rutasStore.toggleSpecificRouteEstado(routeToToggle.value.id, true, true)
     isConfirmActivateOpen.value = false
     routeToToggle.value = null
     await loadData()
+  } catch (cause) {
+    rutasStore.error = (cause as { message?: string })?.message || 'No se pudo reactivar la ruta'
   } finally {
     isTogglingStatus.value = false
   }
@@ -314,7 +327,7 @@ async function confirmToggleSpecificStatus(targetStatus?: boolean) {
                       : 'bg-destructive/10 text-destructive border border-destructive/20'
                   "
                 >
-                  {{ ag.route.is_active ? 'Activa' : 'Inactiva en catálogo' }}
+                  {{ ag.route.is_active ? (ag.route.is_suspended ? 'Suspendida' : 'Activa') : 'Inactiva en catálogo' }}
                 </span>
               </td>
 
@@ -337,7 +350,7 @@ async function confirmToggleSpecificStatus(targetStatus?: boolean) {
                           : 'Activar operación de ruta'
                     "
                     data-test="toggle-adopted-switch"
-                    @click="handleToggleAdoptedStatus(ag.id, ag.is_active)"
+                    @click="handleToggleAdoptedStatus(ag.id, ag.is_active, ag.route.name)"
                   >
                     <span
                       class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out"
@@ -446,9 +459,10 @@ async function confirmToggleSpecificStatus(targetStatus?: boolean) {
                       : 'bg-muted text-muted-foreground border border-border'
                   "
                 >
-                  <CheckCircle2 v-if="sr.is_active" class="w-3 h-3" />
+                  <Pause v-if="sr.is_suspended && sr.is_active" class="w-3 h-3" />
+                  <CheckCircle2 v-else-if="sr.is_active" class="w-3 h-3" />
                   <XCircle v-else class="w-3 h-3" />
-                  {{ sr.is_active ? 'Activa' : 'Inactiva' }}
+                  {{ sr.is_active ? (sr.is_suspended ? 'Suspendida' : 'Activa') : 'Inactiva' }}
                 </span>
               </td>
 
@@ -476,6 +490,12 @@ async function confirmToggleSpecificStatus(targetStatus?: boolean) {
                     <Pencil class="w-4 h-4" />
                   </Button>
 
+                  <Button v-if="sr.is_active || sr.is_suspended" variant="ghost" size="icon"
+                    :title="sr.is_suspended ? 'Levantar suspensión' : 'Suspender ruta'"
+                    :aria-label="sr.is_suspended ? 'Levantar suspensión' : 'Suspender ruta'" @click="routeForSuspension = sr">
+                    <Play v-if="sr.is_suspended" class="size-4" />
+                    <Pause v-else class="size-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -513,6 +533,8 @@ async function confirmToggleSpecificStatus(targetStatus?: boolean) {
       @adopted="() => loadData()"
     />
 
+    <RouteSuspensionDialog v-if="routeForSuspension" :route="routeForSuspension"
+      @close="routeForSuspension = null" @saved="routeForSuspension = null" />
     <RouteFormDialog
       :is-open="isFormOpen"
       :route="selectedRouteDetail"
@@ -529,51 +551,10 @@ async function confirmToggleSpecificStatus(targetStatus?: boolean) {
       @close="isDetailOpen = false"
     />
 
-    <!-- Specific Route Deactivation Confirmation Dialog -->
-    <div
-      v-if="isConfirmDeactivateOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in-50 duration-200"
-      data-test="deactivate-specific-dialog"
-    >
-      <div class="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
-        <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
-            <AlertTriangle class="w-5 h-5" />
-          </div>
-          <div>
-            <h3 class="text-base font-bold text-foreground">¿Desactivar ruta propia?</h3>
-            <p class="text-xs text-muted-foreground">{{ routeToToggle?.name }}</p>
-          </div>
-        </div>
-
-        <p class="text-sm text-foreground/80 leading-relaxed">
-          Al desactivar esta ruta, no se podrán programar nuevos turnos para ella. Los viajes ya programados o con
-          boletos reservados serán notificados a los usuarios.
-        </p>
-
-        <div class="flex items-center justify-end gap-3 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            class="rounded-xl cursor-pointer"
-            :disabled="isTogglingStatus"
-            @click="isConfirmDeactivateOpen = false"
-          >
-            Cancelar
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            class="rounded-xl gap-2 cursor-pointer shadow-xs"
-            :disabled="isTogglingStatus"
-            @click="confirmToggleSpecificStatus(false)"
-          >
-            <Loader2 v-if="isTogglingStatus" class="w-4 h-4 animate-spin" />
-            <span>Confirmar desactivación</span>
-          </Button>
-        </div>
-      </div>
-    </div>
+    <RouteDeactivationDialog v-if="isConfirmDeactivateOpen && routeToToggle" :id="routeToToggle.id"
+      :name="routeToToggle.name" scope="specific" @close="isConfirmDeactivateOpen = false" @saved="isConfirmDeactivateOpen = false" />
+    <RouteDeactivationDialog v-if="adoptionToDeactivate" :id="adoptionToDeactivate.id"
+      :name="adoptionToDeactivate.name" scope="adopted" @close="adoptionToDeactivate = null" @saved="adoptionToDeactivate = null" />
 
     <!-- Specific Route Activation Confirmation Dialog -->
     <div
@@ -611,7 +592,7 @@ async function confirmToggleSpecificStatus(targetStatus?: boolean) {
             class="rounded-xl gap-2 cursor-pointer shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white"
             :disabled="isTogglingStatus"
             data-test="confirm-activate-specific-btn"
-            @click="confirmToggleSpecificStatus(true)"
+            @click="confirmToggleSpecificStatus()"
           >
             <Loader2 v-if="isTogglingStatus" class="w-4 h-4 animate-spin" />
             <span>Confirmar reactivación</span>

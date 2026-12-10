@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import {
-  AlertTriangle,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -15,6 +14,8 @@ import {
 import { Button } from '@/components/ui/button'
 import GeneralRoutesTable from '@/components/rutas/GeneralRoutesTable.vue'
 import RouteFormDialog from '@/components/rutas/RouteFormDialog.vue'
+import RouteSuspensionDialog from '@/components/rutas/RouteSuspensionDialog.vue'
+import RouteDeactivationDialog from '@/components/rutas/RouteDeactivationDialog.vue'
 import RouteDetailDialog from '@/components/rutas/RouteDetailDialog.vue'
 import { useRutasStore } from '@/stores/rutas.store'
 import { useRouteSubmission } from '@/composables/useRouteSubmission'
@@ -35,6 +36,7 @@ watch(isFormOpen, clearSubmitError)
 const isConfirmDeactivateOpen = ref(false)
 const isConfirmActivateOpen = ref(false)
 const routeToToggle = ref<Route | null>(null)
+const routeForSuspension = ref<Route | null>(null)
 const isTogglingStatus = ref(false)
 
 // Expanded cooperatives in specific routes section
@@ -120,19 +122,25 @@ function handleToggleStatusClick(routeItem: Route) {
   }
 }
 
-async function confirmStatusToggle(targetStatus?: boolean) {
+async function confirmStatusToggle() {
   if (!routeToToggle.value) return
   isTogglingStatus.value = true
-  const newStatus = targetStatus !== undefined ? targetStatus : !routeToToggle.value.is_active
   try {
-    await store.toggleGeneralRouteEstado(routeToToggle.value.id, newStatus, true)
-    isConfirmDeactivateOpen.value = false
+    await store.toggleGeneralRouteEstado(routeToToggle.value.id, true, true)
     isConfirmActivateOpen.value = false
     routeToToggle.value = null
     await loadData()
+  } catch (cause) {
+    store.error = (cause as { message?: string })?.message || 'No se pudo reactivar la ruta'
   } finally {
     isTogglingStatus.value = false
   }
+}
+
+async function onRouteDeactivated() {
+  isConfirmDeactivateOpen.value = false
+  routeToToggle.value = null
+  await store.fetchSpecificRoutesSupervision()
 }
 
 function toggleCoopAccordion(coopId: number) {
@@ -251,6 +259,7 @@ function toggleCoopAccordion(coopId: number) {
         @view="openDetailDialog"
         @edit="openEditDialog"
         @toggle-status="handleToggleStatusClick"
+        @suspension="routeForSuspension = $event"
       />
     </section>
 
@@ -354,6 +363,8 @@ function toggleCoopAccordion(coopId: number) {
     </section>
 
     <!-- Dialogs -->
+    <RouteSuspensionDialog v-if="routeForSuspension" :route="routeForSuspension" general
+      @close="routeForSuspension = null" @saved="routeForSuspension = null" />
     <RouteFormDialog
       :is-open="isFormOpen"
       :route="selectedRouteDetail"
@@ -369,52 +380,8 @@ function toggleCoopAccordion(coopId: number) {
       @close="isDetailOpen = false"
     />
 
-    <!-- Deactivation Cascade Confirmation Dialog (CP-80, CP-81, CP-82) -->
-    <div
-      v-if="isConfirmDeactivateOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in-50 duration-200"
-      data-test="deactivate-confirm-dialog"
-    >
-      <div class="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
-        <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
-            <AlertTriangle class="w-5 h-5" />
-          </div>
-          <div>
-            <h3 class="text-base font-bold text-foreground">¿Desactivar ruta general?</h3>
-            <p class="text-xs text-muted-foreground">{{ routeToToggle?.name }}</p>
-          </div>
-        </div>
-
-        <p class="text-sm text-foreground/80 leading-relaxed">
-          Al desactivar esta ruta general, se desactivarán automáticamente en cascada todas las rutas adoptadas por las
-          cooperativas que la tenían asociada, y se enviará una notificación a sus administradores.
-        </p>
-
-        <div class="flex items-center justify-end gap-3 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            class="rounded-xl cursor-pointer"
-            :disabled="isTogglingStatus"
-            @click="isConfirmDeactivateOpen = false"
-          >
-            Cancelar
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            class="rounded-xl gap-2 cursor-pointer shadow-xs"
-            :disabled="isTogglingStatus"
-            data-test="confirm-deactivate-btn"
-            @click="confirmStatusToggle(false)"
-          >
-            <Loader2 v-if="isTogglingStatus" class="w-4 h-4 animate-spin" />
-            <span>Confirmar desactivación</span>
-          </Button>
-        </div>
-      </div>
-    </div>
+    <RouteDeactivationDialog v-if="isConfirmDeactivateOpen && routeToToggle" :id="routeToToggle.id"
+      :name="routeToToggle.name" scope="general" @close="isConfirmDeactivateOpen = false" @saved="onRouteDeactivated" />
 
     <!-- Activation Confirmation Dialog -->
     <div
@@ -452,7 +419,7 @@ function toggleCoopAccordion(coopId: number) {
             class="rounded-xl gap-2 cursor-pointer shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white"
             :disabled="isTogglingStatus"
             data-test="confirm-activate-btn"
-            @click="confirmStatusToggle(true)"
+            @click="confirmStatusToggle()"
           >
             <Loader2 v-if="isTogglingStatus" class="w-4 h-4 animate-spin" />
             <span>Confirmar reactivación</span>

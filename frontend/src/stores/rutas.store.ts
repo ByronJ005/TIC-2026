@@ -6,7 +6,9 @@ import {
   type Route,
   type RouteCreatePayload,
   type RouteDetail,
+  type RouteEmergencyDeactivation,
   type RouteFilters,
+  type RouteSuspensionPayload,
   type RouteUpdatePayload,
   adoptGeneralRoutes as adoptGeneralRoutesApi,
   createGeneralRoute as createGeneralRouteApi,
@@ -17,6 +19,10 @@ import {
   getRouteDetail as getRouteDetailApi,
   getSpecificRoutes as getSpecificRoutesApi,
   getSpecificRoutesSupervision as getSpecificRoutesSupervisionApi,
+  liftGeneralRouteSuspension as liftGeneralRouteSuspensionApi,
+  liftSpecificRouteSuspension as liftSpecificRouteSuspensionApi,
+  suspendGeneralRoute as suspendGeneralRouteApi,
+  suspendSpecificRoute as suspendSpecificRouteApi,
   updateAdoptionEstado as updateAdoptionEstadoApi,
   updateGeneralRoute as updateGeneralRouteApi,
   updateGeneralRouteEstado as updateGeneralRouteEstadoApi,
@@ -112,9 +118,27 @@ export const useRutasStore = defineStore('rutas', () => {
     routeId: number,
     isActive: boolean,
     confirm: boolean = false,
+    emergency?: RouteEmergencyDeactivation,
   ): Promise<RouteDetail> {
-    const res = await updateGeneralRouteEstadoApi(routeId, isActive, confirm)
+    const res = await updateGeneralRouteEstadoApi(routeId, isActive, confirm, emergency)
     feedbackMessage.value = `Estado de ruta "${res.name}" actualizado a ${isActive ? 'Activa' : 'Inactiva'}`
+    await fetchGeneralRoutes({ page: generalRoutesPage.value, size: generalRoutesSize.value })
+    return res
+  }
+
+  async function suspendGeneralRoute(
+    routeId: number,
+    payload: RouteSuspensionPayload,
+  ): Promise<RouteDetail> {
+    const res = await suspendGeneralRouteApi(routeId, payload)
+    feedbackMessage.value = `Ruta general "${res.name}" suspendida temporalmente`
+    await fetchGeneralRoutes({ page: generalRoutesPage.value, size: generalRoutesSize.value })
+    return res
+  }
+
+  async function liftGeneralRouteSuspension(routeId: number): Promise<RouteDetail> {
+    const res = await liftGeneralRouteSuspensionApi(routeId)
+    feedbackMessage.value = `Suspensión levantada en la ruta general "${res.name}"`
     await fetchGeneralRoutes({ page: generalRoutesPage.value, size: generalRoutesSize.value })
     return res
   }
@@ -201,8 +225,8 @@ export const useRutasStore = defineStore('rutas', () => {
     return adopted.length
   }
 
-  async function toggleAdoptionEstado(adoptionId: number, isActive: boolean, confirm: boolean = false) {
-    await updateAdoptionEstadoApi(adoptionId, isActive, confirm)
+  async function toggleAdoptionEstado(adoptionId: number, isActive: boolean, confirm: boolean = false, emergency?: RouteEmergencyDeactivation) {
+    await updateAdoptionEstadoApi(adoptionId, isActive, confirm, emergency)
     feedbackMessage.value = `Operación de ruta adoptada actualizada a ${isActive ? 'Activa' : 'Inactiva'}`
     await fetchCoopAdoptedRoutes()
   }
@@ -222,10 +246,27 @@ export const useRutasStore = defineStore('rutas', () => {
     return res
   }
 
-  async function toggleSpecificRouteEstado(routeId: number, isActive: boolean, confirm: boolean = false) {
-    const res = await updateSpecificRouteEstadoApi(routeId, isActive, confirm)
+  async function toggleSpecificRouteEstado(routeId: number, isActive: boolean, confirm: boolean = false, emergency?: RouteEmergencyDeactivation) {
+    const res = await updateSpecificRouteEstadoApi(routeId, isActive, confirm, emergency)
     feedbackMessage.value = `Estado de ruta "${res.name}" actualizado a ${isActive ? 'Activa' : 'Inactiva'}`
     await fetchCoopSpecificRoutes()
+  }
+
+  async function suspendSpecificRoute(
+    routeId: number,
+    payload: RouteSuspensionPayload,
+  ): Promise<RouteDetail> {
+    const res = await suspendSpecificRouteApi(routeId, payload)
+    feedbackMessage.value = `Ruta propia "${res.name}" suspendida temporalmente`
+    await fetchCoopSpecificRoutes()
+    return res
+  }
+
+  async function liftSpecificRouteSuspension(routeId: number): Promise<RouteDetail> {
+    const res = await liftSpecificRouteSuspensionApi(routeId)
+    feedbackMessage.value = `Suspensión levantada en la ruta "${res.name}"`
+    await fetchCoopSpecificRoutes()
+    return res
   }
 
   return {
@@ -249,6 +290,8 @@ export const useRutasStore = defineStore('rutas', () => {
     createGeneralRoute,
     updateGeneralRoute,
     toggleGeneralRouteEstado,
+    suspendGeneralRoute,
+    liftGeneralRouteSuspension,
     fetchCoopAdoptedRoutes,
     fetchCoopSpecificRoutes,
     fetchAvailableGeneralRoutes,
@@ -257,5 +300,7 @@ export const useRutasStore = defineStore('rutas', () => {
     createSpecificRoute,
     updateSpecificRoute,
     toggleSpecificRouteEstado,
+    suspendSpecificRoute,
+    liftSpecificRouteSuspension,
   }
 })

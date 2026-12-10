@@ -30,5 +30,8 @@ class Settings(BaseSettings):
     LOGO_UPLOAD_DIR: str = "static/logos"
     LOGO_MAX_SIZE_BYTES: int = 2 * 1024 * 1024  # 2 MB
 
+    # Periodic expiration of overdue pending trips (Submodule 08)
+    TRIP_EXPIRATION_ENABLED: bool = False
+
 
 settings = Settings()

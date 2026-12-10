@@ -128,10 +128,19 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'turnos',
         name: 'turnos',
-        component: ModulePlaceholderView,
+        component: () => import('@/views/TurnosView.vue'),
         meta: {
           title: 'Turnos - BoletoYa',
           description: 'Programación de horarios y asignación de viajes de buses.',
+          requiresRoles: ['ADMIN_COOPERATIVA'] as UserRole[],
+        },
+      },
+      {
+        path: 'turnos/afectados',
+        name: 'turnos-afectados',
+        component: () => import('@/views/TurnosAfectadosView.vue'),
+        meta: {
+          title: 'Turnos afectados - BoletoYa',
           requiresRoles: ['ADMIN_COOPERATIVA'] as UserRole[],
         },
       },

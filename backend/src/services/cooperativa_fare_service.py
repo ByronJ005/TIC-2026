@@ -42,11 +42,16 @@ class CooperativaFareService:
         self.db = db
         self.repository = CooperativaFareRepository(db)
         self.audit_service = AuditService(db)
-        self.trip_guard = trip_guard or get_trip_guard()
+        self.trip_guard = trip_guard or get_trip_guard(db)
         self.notification_service = notification_service or NotificationService(db)
 
     @staticmethod
-    def _to_response(fare: CooperativaFare) -> CooperativaFareResponse:
+    def _to_response(
+        fare: CooperativaFare,
+        *,
+        cleared_frequencies_count: int = 0,
+        cleared_trips_count: int = 0,
+    ) -> CooperativaFareResponse:
         pct = Decimal(str(fare.percentage)).quantize(CENT_QUANT)
         signed_dec, formatted = format_signed_percentage(fare.adjustment_type, pct)
         return CooperativaFareResponse(
@@ -60,6 +65,8 @@ class CooperativaFareService:
             requires_verification=bool(fare.requires_verification),
             conditions=fare.conditions,
             is_active=bool(fare.is_active),
+            cleared_frequencies_count=cleared_frequencies_count,
+            cleared_trips_count=cleared_trips_count,
             created_at=fare.created_at,
             updated_at=fare.updated_at,
         )
@@ -363,6 +370,34 @@ class CooperativaFareService:
         try:
             fare.is_active = data.is_active
             self.db.flush()
+
+            cleared_freqs = 0
+            cleared_trips = 0
+            if was_active and not data.is_active and fare.adjustment_type == "RECARGO":
+                from src.core.trips import AUDIT_MODULE_TURNOS, ENTITY_TRIP
+                from src.services.trip_service import TripService
+
+                cleared_freqs, cleared_trips = TripService(
+                    self.db, trip_guard=self.trip_guard
+                ).clear_deactivated_surcharge_fare(fare.id, cooperativa_id)
+                if cleared_freqs > 0 or cleared_trips > 0:
+                    self.audit_service.record(
+                        user_id=current_user.id,
+                        action="CLEAR_SURCHARGE_FARE_REFERENCES",
+                        module=AUDIT_MODULE_TURNOS,
+                        entity=ENTITY_TRIP,
+                        entity_id=fare.id,
+                        result="SUCCESS",
+                        details=(
+                            f"Limpieza por desactivación de tarifa RECARGO '{fare.name}': "
+                            f"{cleared_freqs} frecuencia(s) y {cleared_trips} turno(s) futuro(s) pasaron a precio general"
+                        ),
+                        context=AuditContext(
+                            user_role=UserRole.ADMIN_COOPERATIVA.value,
+                            cooperativa_id=cooperativa_id,
+                        ),
+                    )
+
             new_snapshot = self._serialize_fare_snapshot(fare)
             self.db.add(
                 AuditLog(
@@ -374,6 +409,11 @@ class CooperativaFareService:
                     result="SUCCESS",
                     details=(
                         f"Tarifa '{fare.name}' {'activada' if data.is_active else 'desactivada'} exitosamente"
+                        + (
+                            f" ({cleared_freqs} frecuencias y {cleared_trips} turnos quedaron sin recargo)"
+                            if (cleared_freqs > 0 or cleared_trips > 0)
+                            else ""
+                        )
                     ),
                     user_role=UserRole.ADMIN_COOPERATIVA.value,
                     cooperativa_id=cooperativa_id,
@@ -399,7 +439,11 @@ class CooperativaFareService:
                         ),
                     )
 
-            return self._to_response(fare)
+            return self._to_response(
+                fare,
+                cleared_frequencies_count=cleared_freqs,
+                cleared_trips_count=cleared_trips,
+            )
         except SQLAlchemyError as exc:
             self.audit_service.record_after_rollback(
                 user_id=current_user.id,

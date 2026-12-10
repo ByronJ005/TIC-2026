@@ -22,8 +22,9 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql":
-        op.execute("COMMIT")
-        op.execute("ALTER TYPE user_role_enum ADD VALUE IF NOT EXISTS 'SECRETARIA_COOPERATIVA'")
+        # PostgreSQL requires the enum value to be committed before it can be used.
+        with op.get_context().autocommit_block():
+            op.execute("ALTER TYPE user_role_enum ADD VALUE IF NOT EXISTS 'SECRETARIA_COOPERATIVA'")
         role_type = postgresql.ENUM(name="user_role_enum", create_type=False)
     else:
         role_type = sa.Enum(

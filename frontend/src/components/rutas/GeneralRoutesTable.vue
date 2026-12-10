@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircle2, Eye, Pencil, Power, Route as RouteIcon, XCircle } from '@lucide/vue'
+import { CheckCircle2, Eye, Pause, Pencil, Play, Power, Route as RouteIcon, XCircle } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { Route } from '@/services/rutas.service'
 
@@ -12,6 +12,7 @@ const emit = defineEmits<{
   (e: 'view', route: Route): void
   (e: 'edit', route: Route): void
   (e: 'toggleStatus', route: Route): void
+  (e: 'suspension', route: Route): void
 }>()
 
 function formatTime(minutes: number): string {
@@ -74,14 +75,15 @@ function formatTime(minutes: number): string {
             <span
               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
               :class="
-                r.is_active
+                r.is_active && !r.is_suspended
                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                   : 'bg-muted text-muted-foreground border border-border'
               "
             >
-              <CheckCircle2 v-if="r.is_active" class="w-3 h-3" />
+              <Pause v-if="r.is_suspended && r.is_active" class="w-3 h-3" />
+              <CheckCircle2 v-else-if="r.is_active" class="w-3 h-3" />
               <XCircle v-else class="w-3 h-3" />
-              {{ r.is_active ? 'Activa' : 'Inactiva' }}
+              {{ r.is_active ? (r.is_suspended ? 'Suspendida' : 'Activa') : 'Inactiva' }}
             </span>
           </td>
 
@@ -110,6 +112,13 @@ function formatTime(minutes: number): string {
                 @click="emit('edit', r)"
               >
                 <Pencil class="w-4 h-4" />
+              </Button>
+
+              <Button v-if="r.is_active || r.is_suspended" variant="ghost" size="icon"
+                :title="r.is_suspended ? 'Levantar suspensión' : 'Suspender ruta'"
+                :aria-label="r.is_suspended ? 'Levantar suspensión' : 'Suspender ruta'" @click="emit('suspension', r)">
+                <Play v-if="r.is_suspended" class="size-4" />
+                <Pause v-else class="size-4" />
               </Button>
 
               <!-- Toggle Active -->

@@ -64,6 +64,8 @@ class AuditedBusRoute(APIRoute):
 
         if "/lote" in path:
             action = "CREATE_BUS_BATCH"
+        elif "/baja-emergencia" in path:
+            action = "BAJA_EMERGENCIA"
         elif "/asientos/" in path and method == "PATCH":
             action = "UPDATE_BUS_SEAT_STATUS"
         elif "/asientos" in path:

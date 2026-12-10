@@ -5,6 +5,7 @@ import type { ApiError } from '@/services/api-client'
 import {
   createBus,
   createBusesBatch,
+  emergencyDeactivateBus,
   getBusDeactivationImpact,
   getBuses,
   updateBus,
@@ -13,6 +14,8 @@ import {
   type BusBatchPayload,
   type BusCreatePayload,
   type BusDeactivationImpactResponse,
+  type BusEmergencyDeactivationPayload,
+  type BusEmergencyDeactivationResponse,
   type BusItem,
   type BusListFilters,
   type BusUpdatePayload,
@@ -133,6 +136,22 @@ export const useBusesStore = defineStore('buses', () => {
     return getBusDeactivationImpact(busId)
   }
 
+  async function executeEmergencyDeactivation(
+    busId: number,
+    payload: BusEmergencyDeactivationPayload,
+  ): Promise<BusEmergencyDeactivationResponse> {
+    const res = await emergencyDeactivateBus(busId, payload)
+    const idx = buses.value.findIndex((b) => b.id === busId)
+    if (idx !== -1 && buses.value[idx]) {
+      buses.value[idx] = {
+        ...buses.value[idx],
+        status: res.new_bus_status,
+      }
+    }
+    feedbackMessage.value = `Baja de emergencia ejecutada para el bus #${res.bus_number}`
+    return res
+  }
+
   function syncBusActiveSeats(busId: number, activeSeatsCount: number) {
     const idx = buses.value.findIndex((b) => b.id === busId)
     if (idx !== -1 && buses.value[idx]) {
@@ -158,6 +177,7 @@ export const useBusesStore = defineStore('buses', () => {
     editBus,
     changeStatus,
     fetchDeactivationImpact,
+    executeEmergencyDeactivation,
     syncBusActiveSeats,
   }
 })

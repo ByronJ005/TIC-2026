@@ -14,6 +14,7 @@ from src.schemas.route_schemas import (
     RouteResponse,
     RouteUpdate,
 )
+from src.schemas.trip_schemas import RouteSuspensionRequest
 from src.services.cooperativa_route_service import CooperativaRouteService
 
 router = APIRouter(prefix="/rutas-cooperativa", tags=["Rutas de Cooperativa"])
@@ -168,5 +169,45 @@ def update_specific_route_estado(
         cooperativa_id=current_user.cooperativa_id,
         route_id=route_id,
         data=data,
+        current_user=current_user,
+    )
+
+
+@router.post(
+    "/especificas/{route_id}/suspender",
+    response_model=RouteDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Suspender temporalmente una ruta específica de la cooperativa",
+)
+def suspend_specific_route(
+    route_id: int,
+    data: RouteSuspensionRequest,
+    current_user: User = Depends(require_role("ADMIN_COOPERATIVA")),
+    active_user: User = Depends(require_active_cooperativa),
+    service: CooperativaRouteService = Depends(get_coop_route_service),
+) -> RouteDetailResponse:
+    return service.suspend_specific_route(
+        cooperativa_id=current_user.cooperativa_id,
+        route_id=route_id,
+        data=data,
+        current_user=current_user,
+    )
+
+
+@router.post(
+    "/especificas/{route_id}/levantar-suspension",
+    response_model=RouteDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Levantar la suspensión temporal de una ruta específica",
+)
+def lift_specific_route_suspension(
+    route_id: int,
+    current_user: User = Depends(require_role("ADMIN_COOPERATIVA")),
+    active_user: User = Depends(require_active_cooperativa),
+    service: CooperativaRouteService = Depends(get_coop_route_service),
+) -> RouteDetailResponse:
+    return service.lift_specific_route_suspension(
+        cooperativa_id=current_user.cooperativa_id,
+        route_id=route_id,
         current_user=current_user,
     )

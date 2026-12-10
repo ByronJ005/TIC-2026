@@ -51,8 +51,9 @@
 * **RN-17.6 (Desactivación de Bus y Enlace Documentado con Turnos y Reservas):**
   * La desactivación (`INACTIVO`) es un borrado lógico previa confirmación; los buses no pueden eliminarse físicamente.
   * Antes de cambiar la estructura, el backend consulta el guard documentado (`TripReservationGuard`) para detectar cualquier asociación histórica; antes de desactivar, consulta los turnos en curso y futuros afectados.
-  * **Implementación en este submódulo:** mientras no existan los módulos de Turnos (Submódulo 08) y Reservas, la implementación por defecto del guard devuelve ausencia de turnos y reservas asociadas y no bloquea la operación.
-  * **Enlace para Submódulo 08 (Turnos):** si hay un turno en curso se impedirá la baja. Si hay turnos futuros, se informará el número de turnos y reservas afectados; al confirmar, pasarán a `PENDIENTE_REPROGRAMACION`, conservarán sus reservas, no admitirán nuevas reservas y se abrirá «Turnos afectados».
+  * **Guard operativo de Turnos:** `DatabaseTripReservationGuard` consulta historial, turnos en curso y turnos futuros con su estado efectivo. Las consultas de reservas devuelven vacío hasta que exista el módulo de Reservas.
+  * **Baja normal:** si hay turnos futuros, se informa el número de turnos y reservas afectados. Al confirmar, los turnos pasan a `PENDIENTE_REPROGRAMACION`, conservan sus reservas vigentes, se cierra la venta y se abre «Turnos afectados».
+  * **Baja de emergencia:** si hay un turno en curso, se bloquea la baja normal. La baja de emergencia exige un motivo de 10 a 200 caracteres y escribir `CONFIRMAR`. Interrumpe el turno en curso, envía los turnos futuros a «Turnos afectados», ofrece crear un refuerzo de rescate y registra `BAJA_EMERGENCIA` en la auditoría de Turnos.
 * **RN-17.7 (Listado, Búsqueda y Filtros):**
   * El listado muestra los buses pertenecientes a la cooperativa del administrador autenticado con número de bus, placa, tipo de bus, resumen de capacidad (asientos activos sobre total), marca, año de fabricación y estado.
   * Permite buscar por número de bus o placa y filtrar por estado (`EN_SERVICIO`, `EN_REPOSO`, `INACTIVO`) y tipo de bus (`ESTANDAR`, `DOBLE_PISO`). Cuando no existen coincidencias muestra un mensaje informativo.
@@ -101,7 +102,7 @@
 * **Cuando** selecciona la acción "Activar", elige en el modal de confirmación si el bus volverá en estado `EN_SERVICIO` o `EN_REPOSO` y confirma la operación.
 * **Entonces** el sistema actualiza el bus exactamente al estado operativo seleccionado, muestra el mensaje de confirmación y registra la reactivación en la auditoría.
 
-**CA-135: Desactivar un bus con turnos activos solicitando confirmación y redirigiendo a turnos afectados (PENDIENTE)**
+**CA-135: Desactivar un bus con turnos activos solicitando confirmación y redirigiendo a turnos afectados**
 * **Dado** que un bus activo de la cooperativa tiene turnos futuros activos asignados y ningún turno en curso.
 * **Cuando** el Administrador de Cooperativa selecciona "Desactivar" y confirma el modal que advierte el número de turnos y reservas afectados y la necesidad de aplazarlos o cancelarlos.
 * **Entonces** el sistema cambia el bus a `INACTIVO`, marca los turnos futuros como `PENDIENTE_REPROGRAMACION`, conserva sus reservas, impide nuevas reservas y redirige a «Turnos afectados».
@@ -163,7 +164,7 @@
 * **Cuando** el Administrador de Cooperativa abre «Editar bus», modifica tipo, capacidad o distribución por piso (tipo `ESTANDAR` con `40–45` asientos o `DOBLE_PISO` con `43–64` y primer piso entre `12` y `16` asignando la diferencia al segundo, conservando al menos `10` asientos activos tras el cambio) y confirma.
 * **Entonces** el sistema actualiza el tipo y la distribución, conserva el estado `Activo`/`Inactivo` previo de los asientos que permanecen actualizando su piso según corresponda, agrega los asientos secuenciales faltantes como `Activo` o elimina los excedentes del final, actualiza el total y registra la operación en auditoría.
 
-**CA-141: Bloquear el ajuste de estructura y capacidad de un bus que ya tiene turnos o reservas asociadas (PENDIENTE)**
+**CA-141: Bloquear el ajuste de estructura y capacidad de un bus que ya tiene turnos o reservas asociadas**
 * **Dado** que existe un bus de la cooperativa que ya cuenta con al menos un turno o reserva asociada.
 * **Cuando** el Administrador de Cooperativa abre «Editar bus» e intenta modificar el tipo, la capacidad o la distribución por piso, incluso si el turno o reserva ha finalizado o fue cancelado.
 * **Entonces** el sistema mantiene esos datos en modo solo lectura en la interfaz y rechaza su modificación desde el backend.
@@ -189,4 +190,4 @@
 * Al resolver un turno afectado, el reemplazo disponible debe tener capacidad total igual o mayor que el bus original y suficientes asientos activos para todas las reservas vigentes. Si no existe uno elegible, sugerir la cancelación.
 * Mostrar una vista previa de las reservas: conservar primero los números disponibles y reasignar los restantes a los números libres más altos. Revalidar al confirmar y aplicar el cambio completo. Al cancelar un turno, advertir, cancelar sus reservas vigentes y notificar a los pasajeros.
 * Si un asiento dañado tiene reservas futuras, desactivarlo para nuevas reservas (respetando el mínimo de `10` asientos activos del bus); el administrador reasigna cada reserva a un asiento disponible del mismo turno o, si no existe, la cancela por el inconveniente. Notificar al pasajero en ambos casos.
-* Coordinar transaccionalmente la creación de turnos con los cambios de estructura y las asignaciones concurrentes para impedir que se eludan las restricciones. Sustituir el guard provisional antes de habilitar asociaciones reales.
+* La edición de estructura y la asignación de turnos bloquean la misma fila del bus (`FOR UPDATE`) y verifican el historial y la elegibilidad durante la transacción.
