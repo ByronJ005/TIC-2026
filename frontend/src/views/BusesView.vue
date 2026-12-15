@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PagedRows from '@/components/PagedRows.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -487,167 +488,168 @@ function statusBadgeClasses(status: BusStatus): string {
       </div>
 
       <!-- Buses Table -->
-      <div
-        v-else
-        class="rounded-2xl border border-border bg-card shadow-2xs overflow-x-auto"
-        data-test="buses-table-wrapper"
-      >
-        <table class="w-full text-left text-sm border-collapse">
-          <thead class="bg-muted/40 border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
-            <tr>
-              <th class="px-4 py-3 font-semibold">Unidad</th>
-              <th class="px-4 py-3 font-semibold">Placa</th>
-              <th class="px-4 py-3 font-semibold">Tipo y pisos</th>
-              <th class="px-4 py-3 font-semibold">Asientos (activos / total)</th>
-              <th class="px-4 py-3 font-semibold">Marca · Año</th>
-              <th class="px-4 py-3 font-semibold">Estado</th>
-              <th class="px-4 py-3 font-semibold text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr
-              v-for="bus in filteredBuses"
-              :key="bus.id"
-              class="hover:bg-muted/20 transition-colors"
-              :data-test="`bus-row-${bus.id}`"
-            >
-              <td class="px-4 py-3.5 font-mono font-bold text-foreground tabular-nums">
-                #{{ String(bus.bus_number).padStart(3, '0') }}
-              </td>
+      <PagedRows v-else :items="filteredBuses" v-slot="{ rows }">
+        <div
+          class="rounded-2xl border border-border bg-card shadow-2xs overflow-x-auto"
+          data-test="buses-table-wrapper"
+        >
+          <table class="w-full text-left text-sm border-collapse">
+            <thead class="bg-muted/40 border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Unidad</th>
+                <th class="px-4 py-3 font-semibold">Placa</th>
+                <th class="px-4 py-3 font-semibold">Tipo y pisos</th>
+                <th class="px-4 py-3 font-semibold">Asientos (activos / total)</th>
+                <th class="px-4 py-3 font-semibold">Marca · Año</th>
+                <th class="px-4 py-3 font-semibold">Estado</th>
+                <th class="px-4 py-3 font-semibold text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr
+                v-for="bus in rows"
+                :key="bus.id"
+                class="hover:bg-muted/20 transition-colors"
+                :data-test="`bus-row-${bus.id}`"
+              >
+                <td class="px-4 py-3.5 font-mono font-bold text-foreground tabular-nums">
+                  #{{ String(bus.bus_number).padStart(3, '0') }}
+                </td>
 
-              <td class="px-4 py-3.5">
-                <span class="inline-flex items-center rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-mono font-semibold text-foreground">
-                  {{ bus.plate }}
-                </span>
-              </td>
-
-              <td class="px-4 py-3.5">
-                <div class="font-medium text-foreground">
-                  {{ bus.bus_type === 'DOBLE_PISO' ? 'Doble piso' : 'Estándar' }}
-                </div>
-                <div
-                  v-if="bus.bus_type === 'DOBLE_PISO' && bus.first_floor_seat_count !== null"
-                  class="text-xs text-muted-foreground tabular-nums"
-                >
-                  Piso 1: {{ bus.first_floor_seat_count }} · Piso 2: {{ bus.seat_count - bus.first_floor_seat_count }}
-                </div>
-                <div v-else class="text-xs text-muted-foreground">1 piso</div>
-              </td>
-
-              <td class="px-4 py-3.5">
-                <div class="flex items-center gap-2.5">
-                  <span
-                    class="font-semibold text-foreground tabular-nums"
-                    :data-test="`bus-capacity-${bus.id}`"
-                  >
-                    {{ bus.active_seats_count }} / {{ bus.seat_count }}
+                <td class="px-4 py-3.5">
+                  <span class="inline-flex items-center rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-mono font-semibold text-foreground">
+                    {{ bus.plate }}
                   </span>
-                  <div class="h-1.5 w-16 rounded-full bg-muted overflow-hidden">
-                    <div
-                      class="h-full bg-primary"
-                      :style="{
-                        width: `${Math.min(100, Math.round((bus.active_seats_count / bus.seat_count) * 100))}%`,
-                      }"
-                    />
+                </td>
+
+                <td class="px-4 py-3.5">
+                  <div class="font-medium text-foreground">
+                    {{ bus.bus_type === 'DOBLE_PISO' ? 'Doble piso' : 'Estándar' }}
                   </div>
-                </div>
-              </td>
+                  <div
+                    v-if="bus.bus_type === 'DOBLE_PISO' && bus.first_floor_seat_count !== null"
+                    class="text-xs text-muted-foreground tabular-nums"
+                  >
+                    Piso 1: {{ bus.first_floor_seat_count }} · Piso 2: {{ bus.seat_count - bus.first_floor_seat_count }}
+                  </div>
+                  <div v-else class="text-xs text-muted-foreground">1 piso</div>
+                </td>
 
-              <td class="px-4 py-3.5 text-muted-foreground">
-                <span v-if="bus.brand || bus.manufacture_year" class="text-foreground">
-                  {{ bus.brand || 'Sin marca' }}
-                  <span v-if="bus.manufacture_year" class="text-muted-foreground tabular-nums">
-                    · {{ bus.manufacture_year }}
+                <td class="px-4 py-3.5">
+                  <div class="flex items-center gap-2.5">
+                    <span
+                      class="font-semibold text-foreground tabular-nums"
+                      :data-test="`bus-capacity-${bus.id}`"
+                    >
+                      {{ bus.active_seats_count }} / {{ bus.seat_count }}
+                    </span>
+                    <div class="h-1.5 w-16 rounded-full bg-muted overflow-hidden">
+                      <div
+                        class="h-full bg-primary"
+                        :style="{
+                          width: `${Math.min(100, Math.round((bus.active_seats_count / bus.seat_count) * 100))}%`,
+                        }"
+                      />
+                    </div>
+                  </div>
+                </td>
+
+                <td class="px-4 py-3.5 text-muted-foreground">
+                  <span v-if="bus.brand || bus.manufacture_year" class="text-foreground">
+                    {{ bus.brand || 'Sin marca' }}
+                    <span v-if="bus.manufacture_year" class="text-muted-foreground tabular-nums">
+                      · {{ bus.manufacture_year }}
+                    </span>
                   </span>
-                </span>
-                <span v-else class="text-xs text-muted-foreground">No especificado</span>
-              </td>
+                  <span v-else class="text-xs text-muted-foreground">No especificado</span>
+                </td>
 
-              <td class="px-4 py-3.5">
-                <span
-                  class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-                  :class="statusBadgeClasses(bus.status)"
-                  :data-test="`bus-status-badge-${bus.id}`"
-                >
-                  {{ statusBadgeLabel(bus.status) }}
-                </span>
-              </td>
-
-              <td class="px-4 py-3.5">
-                <div class="flex items-center justify-end gap-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    class="rounded-xl gap-1.5 text-xs cursor-pointer"
-                    :data-test="`manage-seats-btn-${bus.id}`"
-                    @click="openSeatMapDialog(bus)"
+                <td class="px-4 py-3.5">
+                  <span
+                    class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                    :class="statusBadgeClasses(bus.status)"
+                    :data-test="`bus-status-badge-${bus.id}`"
                   >
-                    <Armchair class="w-3.5 h-3.5" />
-                    <span>Gestionar asientos</span>
-                  </Button>
+                    {{ statusBadgeLabel(bus.status) }}
+                  </span>
+                </td>
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    class="rounded-xl gap-1 text-xs cursor-pointer"
-                    title="Editar bus"
-                    :data-test="`edit-bus-btn-${bus.id}`"
-                    @click="openEditDialog(bus)"
-                  >
-                    <Pencil class="w-3.5 h-3.5" />
-                    <span>Editar bus</span>
-                  </Button>
+                <td class="px-4 py-3.5">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      class="rounded-xl gap-1.5 text-xs cursor-pointer"
+                      :data-test="`manage-seats-btn-${bus.id}`"
+                      @click="openSeatMapDialog(bus)"
+                    >
+                      <Armchair class="w-3.5 h-3.5" />
+                      <span>Gestionar asientos</span>
+                    </Button>
 
-                  <template v-if="bus.status !== 'INACTIVO'">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       class="rounded-xl gap-1 text-xs cursor-pointer"
-                      :title="
-                        bus.status === 'EN_SERVICIO' ? 'Pasar a reposo' : 'Pasar a servicio'
-                      "
-                      :data-test="`toggle-operational-btn-${bus.id}`"
-                      @click="openStatusDialog(bus, 'TOGGLE_OPERATIONAL')"
+                      title="Editar bus"
+                      :data-test="`edit-bus-btn-${bus.id}`"
+                      @click="openEditDialog(bus)"
                     >
-                      <PauseCircle v-if="bus.status === 'EN_SERVICIO'" class="w-3.5 h-3.5" />
-                      <PlayCircle v-else class="w-3.5 h-3.5" />
-                      <span>{{ bus.status === 'EN_SERVICIO' ? 'En reposo' : 'En servicio' }}</span>
+                      <Pencil class="w-3.5 h-3.5" />
+                      <span>Editar bus</span>
                     </Button>
+
+                    <template v-if="bus.status !== 'INACTIVO'">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="rounded-xl gap-1 text-xs cursor-pointer"
+                        :title="
+                          bus.status === 'EN_SERVICIO' ? 'Pasar a reposo' : 'Pasar a servicio'
+                        "
+                        :data-test="`toggle-operational-btn-${bus.id}`"
+                        @click="openStatusDialog(bus, 'TOGGLE_OPERATIONAL')"
+                      >
+                        <PauseCircle v-if="bus.status === 'EN_SERVICIO'" class="w-3.5 h-3.5" />
+                        <PlayCircle v-else class="w-3.5 h-3.5" />
+                        <span>{{ bus.status === 'EN_SERVICIO' ? 'En reposo' : 'En servicio' }}</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="rounded-xl gap-1 text-xs text-destructive hover:text-destructive cursor-pointer"
+                        :data-test="`deactivate-bus-btn-${bus.id}`"
+                        @click="openStatusDialog(bus, 'DEACTIVATE')"
+                      >
+                        <Power class="w-3.5 h-3.5" />
+                        <span>Desactivar</span>
+                      </Button>
+                    </template>
 
                     <Button
+                      v-else
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      class="rounded-xl gap-1 text-xs text-destructive hover:text-destructive cursor-pointer"
-                      :data-test="`deactivate-bus-btn-${bus.id}`"
-                      @click="openStatusDialog(bus, 'DEACTIVATE')"
+                      class="rounded-xl gap-1 text-xs cursor-pointer"
+                      :data-test="`reactivate-bus-btn-${bus.id}`"
+                      @click="openStatusDialog(bus, 'REACTIVATE')"
                     >
-                      <Power class="w-3.5 h-3.5" />
-                      <span>Desactivar</span>
+                      <PlayCircle class="w-3.5 h-3.5 text-primary" />
+                      <span>Activar</span>
                     </Button>
-                  </template>
-
-                  <Button
-                    v-else
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    class="rounded-xl gap-1 text-xs cursor-pointer"
-                    :data-test="`reactivate-bus-btn-${bus.id}`"
-                    @click="openStatusDialog(bus, 'REACTIVATE')"
-                  >
-                    <PlayCircle class="w-3.5 h-3.5 text-primary" />
-                    <span>Activar</span>
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </PagedRows>
     </template>
 
     <!-- Modals -->

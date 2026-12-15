@@ -69,7 +69,7 @@ class UserRepository:
 
         total = query.count()
         users = (
-            query.order_by(User.created_at.desc())
+            query.order_by(User.created_at.desc(), User.id.desc())
             .offset(offset)
             .limit(limit)
             .all()

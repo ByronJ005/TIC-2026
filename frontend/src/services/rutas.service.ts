@@ -91,6 +91,7 @@ export interface RouteUpdatePayload {
 }
 
 export interface RouteFilters {
+  search?: string
   origin_id?: number
   destination_id?: number
   is_active?: boolean
@@ -116,6 +117,7 @@ export interface RouteEmergencyDeactivation {
 // -------------------------------------------------------------
 export async function getGeneralRoutes(filters: RouteFilters = {}): Promise<RoutePaginationResponse> {
   const params: Record<string, string | number | boolean> = {}
+  if (filters.search) params.search = filters.search
   if (filters.origin_id) params.origin_id = filters.origin_id
   if (filters.destination_id) params.destination_id = filters.destination_id
   if (filters.is_active !== undefined) params.is_active = filters.is_active

@@ -18,7 +18,7 @@ def clave(nombre: str) -> str:
 
 
 def seed_localities() -> tuple[int, int]:
-    catalogo = json.loads(Path(__file__).with_name("localities_loja.json").read_text(encoding="utf-8"))
+    catalogo = json.loads((Path(__file__).parent / "catalogs" / "localities_loja.json").read_text(encoding="utf-8"))
     datos = [LocalityCreate(name=nombre) for grupo in catalogo["groups"] for nombre in grupo["names"]]
     claves = [clave(dato.name) for dato in datos]
     excluidas = {clave(nombre) for nombre in catalogo["excluded"]}

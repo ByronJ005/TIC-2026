@@ -1,140 +1,72 @@
-import sys
-sys.path.insert(0, ".")
+"""Desde backend, ejecutar python -m data.seed_users."""
+from getpass import getpass
 
-from src.core.database import SessionLocal
+from sqlalchemy.orm import Session
+
+from src.core.config import settings
+from src.core.database import engine
 from src.core.security import hash_password
-from src.models.user import DocumentType, User, UserRole
+from src.models import User, UserRole
+from src.repositories.cooperativa_repository import CooperativaRepository
 from src.repositories.user_repository import UserRepository
+from src.schemas.validators import validate_password_format
+
+from .catalogs.users import Account, BASE_USERS, COOP_ADMINS
 
 
-def generate_cedula(prefix_province: str, sequence: int) -> str:
-    """Generates a valid Ecuadorian cedula using modulo-10 algorithm."""
-    base = f"{prefix_province}{sequence:07d}"
-    coefficients = [2, 1, 2, 1, 2, 1, 2, 1, 2]
-    total = 0
-    for digit_char, coef in zip(base, coefficients):
-        val = int(digit_char) * coef
-        if val >= 10:
-            val -= 9
-        total += val
-    check_digit = (10 - (total % 10)) % 10
-    return f"{base}{check_digit}"
+def initial_password() -> str:
+    secret = settings.SEED_USER_PASSWORD
+    value = secret.get_secret_value() if secret else ""
+    if not value:
+        value = getpass("Contraseña inicial para las cuentas nuevas de prueba: ")
+    if not validate_password_format(value):
+        raise ValueError("Use al menos 8 caracteres, mayúscula, minúscula y número")
+    return value
 
 
-def seed():
-    db = SessionLocal()
-    user_repo = UserRepository(db)
+def seed_accounts(db: Session, accounts: tuple[Account, ...]) -> tuple[int, int, int]:
+    users = UserRepository(db)
+    companies = CooperativaRepository(db)
+    pending: list[tuple[Account, int | None]] = []
+    existing = skipped = 0
+    for account in accounts:
+        company = companies.get_by_lower_name(account.company) if account.company else None
+        if account.company and (company is None or not company.is_active):
+            print(f"Pendiente por cooperativa ausente o inactiva: {account.company}")
+            skipped += 1
+            continue
+        current = users.get_by_email(account.email)
+        if current:
+            if company and (current.cooperativa_id != company.id or not current.is_active
+                            or current.document_number != account.document_number
+                            or current.document_type != account.document_type
+                            or not {account.role, UserRole.PASAJERO}.issubset(current.roles)):
+                raise ValueError(f"Revisar la cuenta existente de {company.name}")
+            existing += 1
+            continue
+        if users.get_by_document(account.document_type, account.document_number):
+            raise ValueError(f"Documento ocupado para la cuenta de prueba {account.last_name}")
+        pending.append((account, company.id if company else None))
 
-    print("--- 1. Actualizando usuario existente byronajc50201@hotmail.com ---")
-    byron = user_repo.get_by_email("byronajc50201@hotmail.com")
-    if byron:
-        current_roles = list(byron.roles)
-        if UserRole.ADMIN_GENERAL not in current_roles:
-            current_roles.append(UserRole.ADMIN_GENERAL)
-        if UserRole.PASAJERO not in current_roles:
-            current_roles.append(UserRole.PASAJERO)
-        byron.roles = current_roles
-        db.commit()
-        db.refresh(byron)
-        print(f"Usuario byronajc50201@hotmail.com actualizado con roles: {[r.value for r in byron.roles]}")
-    else:
-        # Si no existía, lo creamos directamente
-        print("El usuario byronajc50201@hotmail.com no existía en la DB. Creándolo con ADMIN_GENERAL...")
-        cedula_byron = generate_cedula("11", 46098)
-        new_byron = User(
-            document_type=DocumentType.CEDULA,
-            document_number=cedula_byron,
-            first_name="Byron",
-            last_name="AJC",
-            email="byronajc50201@hotmail.com",
-            hashed_password=hash_password("Password123"),
-            is_active=True,
-        )
-        new_byron.roles = [UserRole.ADMIN_GENERAL, UserRole.PASAJERO]
-        user_repo.create(new_byron)
-        print(f"Usuario byronajc50201@hotmail.com creado con roles: {[r.value for r in new_byron.roles]}")
+    if pending:
+        password = initial_password()
+        for account, company_id in pending:
+            user = User(first_name=account.first_name, last_name=account.last_name,
+                        email=account.email, document_type=account.document_type,
+                        document_number=account.document_number, cooperativa_id=company_id,
+                        hashed_password=hash_password(password), is_active=True)
+            user.roles = list(dict.fromkeys((account.role, UserRole.PASAJERO)))
+            users.create(user)
+    return len(pending), existing, skipped
 
-    print("\n--- 2. Creando los 6 usuarios solicitados ---")
-    users_to_create = [
-        {
-            "num": 1,
-            "first_name": "Admin",
-            "last_name": "Cooperativa",
-            "email": "admin.coop@terminal.com",
-            "password": "Password123",
-            "roles": [UserRole.ADMIN_COOPERATIVA, UserRole.PASAJERO],
-        },
-        {
-            "num": 2,
-            "first_name": "Secretaria",
-            "last_name": "Cooperativa",
-            "email": "secretaria.coop@terminal.com",
-            "password": "Password124",
-            "roles": [UserRole.SECRETARIA_COOPERATIVA, UserRole.PASAJERO],
-        },
-        {
-            "num": 3,
-            "first_name": "Pasajero",
-            "last_name": "Prueba",
-            "email": "pasajero.test@terminal.com",
-            "password": "Password125",
-            "roles": [UserRole.PASAJERO],
-        },
-        {
-            "num": 4,
-            "first_name": "Admin",
-            "last_name": "Pasajero",
-            "email": "admin.pasajero@terminal.com",
-            "password": "Password126",
-            "roles": [UserRole.ADMIN_COOPERATIVA, UserRole.PASAJERO],
-        },
-        {
-            "num": 5,
-            "first_name": "Carlos",
-            "last_name": "Suing",
-            "email": "carlos.suing@terminal.com",
-            "password": "Password127",
-            "roles": [UserRole.PASAJERO],
-        },
-        {
-            "num": 6,
-            "first_name": "Maria",
-            "last_name": "Secretaria",
-            "email": "maria.secretaria@terminal.com",
-            "password": "Password128",
-            "roles": [UserRole.SECRETARIA_COOPERATIVA, UserRole.PASAJERO],
-        },
-    ]
 
-    for item in users_to_create:
-        email = item["email"]
-        existing = user_repo.get_by_email(email)
-        if existing:
-            existing.first_name = item["first_name"]
-            existing.last_name = item["last_name"]
-            existing.hashed_password = hash_password(item["password"])
-            existing.is_active = True
-            existing.roles = item["roles"]
-            db.commit()
-            db.refresh(existing)
-            print(f"[{item['num']}] Usuario {email} ya existía -> actualizado con roles {[r.value for r in existing.roles]}")
-        else:
-            cedula = generate_cedula("17", 10000 + item["num"])
-            new_u = User(
-                document_type=DocumentType.CEDULA,
-                document_number=cedula,
-                first_name=item["first_name"],
-                last_name=item["last_name"],
-                email=email,
-                hashed_password=hash_password(item["password"]),
-                is_active=True,
-            )
-            new_u.roles = item["roles"]
-            created = user_repo.create(new_u)
-            print(f"[{item['num']}] Usuario creado: {email} | Cédula: {cedula} | Roles: {[r.value for r in created.roles]}")
-
-    db.close()
-    print("\n¡Seed completado con éxito!")
+def seed() -> None:
+    if engine.url.host not in {"localhost", "127.0.0.1"}:
+        raise ValueError("El seed de usuarios requiere PostgreSQL local")
+    with engine.begin() as connection:
+        with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
+            created, existing, skipped = seed_accounts(db, BASE_USERS + COOP_ADMINS)
+    print(f"Cuentas creadas: {created}. Existentes: {existing}. Pendientes: {skipped}.")
 
 
 if __name__ == "__main__":

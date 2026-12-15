@@ -492,6 +492,7 @@ class RouteService:
         is_active: Optional[bool] = None,
         page: int = 1,
         size: int = 10,
+        search: Optional[str] = None,
     ) -> RoutePaginationResponse:
         page = max(1, page)
         size = min(max(1, size), 100)
@@ -501,6 +502,7 @@ class RouteService:
             origin_id=origin_id,
             destination_id=destination_id,
             is_active=is_active,
+            search=search,
             offset=offset,
             limit=size,
         )

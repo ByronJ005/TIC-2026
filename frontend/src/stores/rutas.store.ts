@@ -62,21 +62,30 @@ export const useRutasStore = defineStore('rutas', () => {
   }
 
   // ---------------- ADMIN_GENERAL Actions ----------------
-  async function fetchGeneralRoutes(filters: RouteFilters = {}) {
+  let currentFilters: RouteFilters = {}
+  let requestId = 0
+  async function fetchGeneralRoutes(filters: RouteFilters = currentFilters): Promise<void> {
+    currentFilters = filters
+    const id = ++requestId
     isLoading.value = true
     error.value = null
     try {
       const res = await getGeneralRoutesApi(filters)
+      if (id !== requestId) return
+      if (res.page > Math.max(1, res.total_pages)) {
+        return fetchGeneralRoutes({ ...filters, page: Math.max(1, res.total_pages) })
+      }
       generalRoutes.value = res.items
       generalRoutesTotal.value = res.total
       generalRoutesPage.value = res.page
       generalRoutesSize.value = res.size
       generalRoutesTotalPages.value = res.total_pages
     } catch (err: unknown) {
+      if (id !== requestId) return
       error.value = err instanceof Error ? err.message : 'Error al cargar las rutas generales'
       throw err
     } finally {
-      isLoading.value = false
+      if (id === requestId) isLoading.value = false
     }
   }
 
@@ -122,7 +131,7 @@ export const useRutasStore = defineStore('rutas', () => {
   ): Promise<RouteDetail> {
     const res = await updateGeneralRouteEstadoApi(routeId, isActive, confirm, emergency)
     feedbackMessage.value = `Estado de ruta "${res.name}" actualizado a ${isActive ? 'Activa' : 'Inactiva'}`
-    await fetchGeneralRoutes({ page: generalRoutesPage.value, size: generalRoutesSize.value })
+    await fetchGeneralRoutes()
     return res
   }
 
@@ -132,14 +141,14 @@ export const useRutasStore = defineStore('rutas', () => {
   ): Promise<RouteDetail> {
     const res = await suspendGeneralRouteApi(routeId, payload)
     feedbackMessage.value = `Ruta general "${res.name}" suspendida temporalmente`
-    await fetchGeneralRoutes({ page: generalRoutesPage.value, size: generalRoutesSize.value })
+    await fetchGeneralRoutes()
     return res
   }
 
   async function liftGeneralRouteSuspension(routeId: number): Promise<RouteDetail> {
     const res = await liftGeneralRouteSuspensionApi(routeId)
     feedbackMessage.value = `Suspensión levantada en la ruta general "${res.name}"`
-    await fetchGeneralRoutes({ page: generalRoutesPage.value, size: generalRoutesSize.value })
+    await fetchGeneralRoutes()
     return res
   }
 

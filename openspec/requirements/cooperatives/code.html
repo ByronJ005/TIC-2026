@@ -1,0 +1,1285 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pasajero — Reservas y Asientos — LojaVía</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#A5B4FC',
+        'amber-cta': '#FEA619',
+        'on-amber-cta': '#2A1700',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'light-primary': '#3525CD',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#4F46E5',
+        'light-on-primary-container': '#DAD7FF',
+        'light-secondary': '#855300',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FEA619',
+        'light-on-secondary-container': '#684000',
+        'light-tertiary': '#7E3000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A44100',
+        'light-on-tertiary-container': '#FFD2BE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FCF8FF',
+        'light-on-background': '#1B1B24',
+        'light-surface': '#FCF8FF',
+        'light-surface-dim': '#DCD8E5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F2FF',
+        'light-surface-container': '#F0ECF9',
+        'light-surface-container-high': '#EAE6F4',
+        'light-surface-container-highest': '#E4E1EE',
+        'light-on-surface': '#1B1B24',
+        'light-surface-variant': '#E3E0F4',
+        'light-on-surface-variant': '#464555',
+        'light-outline': '#777587',
+        'light-outline-variant': '#C7C4D8',
+        'light-inverse-surface': '#302F39',
+        'light-inverse-on-surface': '#F3EFFC',
+        'light-inverse-primary': '#C3C0FF',
+        'dark-primary': '#C3C0FF',
+        'dark-on-primary': '#1D00A5',
+        'dark-primary-container': '#4F46E5',
+        'dark-on-primary-container': '#DAD7FF',
+        'dark-secondary': '#FFB95F',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#EE9800',
+        'dark-on-secondary-container': '#5B3800',
+        'dark-tertiary': '#FFB695',
+        'dark-on-tertiary': '#571F00',
+        'dark-tertiary-container': '#A44100',
+        'dark-on-tertiary-container': '#FFD2BE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#13121B',
+        'dark-on-background': '#E4E1EE',
+        'dark-surface': '#13121B',
+        'dark-surface-dim': '#13121B',
+        'dark-surface-bright': '#393842',
+        'dark-surface-container-lowest': '#0E0D16',
+        'dark-surface-container-low': '#1B1B24',
+        'dark-surface-container': '#1F1F28',
+        'dark-surface-container-high': '#2A2933',
+        'dark-surface-container-highest': '#35343E',
+        'dark-on-surface': '#E4E1EE',
+        'dark-surface-variant': '#464555',
+        'dark-on-surface-variant': '#C7C4D8',
+        'dark-outline': '#918FA1',
+        'dark-outline-variant': '#464555',
+        'dark-inverse-surface': '#E4E1EE',
+        'dark-inverse-on-surface': '#302F39',
+        'dark-inverse-primary': '#4D44E3',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'section-lg': '80px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Geologica"', 'sans-serif'],
+        'body': ['"Geologica"', 'sans-serif'],
+        'label': ['"DM Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'sidebar-toggle': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'sidebar-toggle': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sidebar-toggle': 'cubic-bezier(0.4, 0, 0.2, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Geologica:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Collapsible Sidebar (Shared App Shell) -->
+  <aside id="app-sidebar" class="hidden md:flex flex-col w-64 shrink-0 min-h-[1024px] bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant transition-all duration-sidebar-toggle" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="p-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+      <a href="../landing_terminal_de_loja/code.html" class="flex items-center gap-gutter-sm overflow-hidden">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-amber-cta text-on-amber-cta shrink-0">
+          <span class="material-symbols-outlined" aria-hidden="true">directions_bus</span>
+        </span>
+        <span class="sidebar-label font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="title-lg">LojaVía</span>
+      </a>
+    </div>
+
+    <nav aria-label="Módulos por rol" class="flex-1 p-gutter-sm flex flex-col gap-gutter-xs overflow-y-auto">
+      <a href="../dashboard_principal_bento_grid/code.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+        <span class="material-symbols-outlined shrink-0" aria-hidden="true">dashboard</span>
+        <span class="sidebar-label text-body-md" data-design-text-token="body-md">Resumen KPIs</span>
+      </a>
+
+      <p class="sidebar-label px-gutter-sm pt-gutter-md pb-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">Pasajero</p>
+      <button type="button" id="nav-reservar" data-view-target="booking" class="w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold">
+        <span class="material-symbols-outlined shrink-0" aria-hidden="true">confirmation_number</span>
+        <span class="sidebar-label text-body-md" data-design-text-token="body-md">Reservar</span>
+      </button>
+      <button type="button" id="nav-historial" data-view-target="history" class="w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+        <span class="material-symbols-outlined shrink-0" aria-hidden="true">history</span>
+        <span class="sidebar-label text-body-md" data-design-text-token="body-md">Mi historial</span>
+      </button>
+      <a href="../usuario_mi_perfil/code.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+        <span class="material-symbols-outlined shrink-0" aria-hidden="true">person</span>
+        <span class="sidebar-label text-body-md" data-design-text-token="body-md">Mi perfil</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <button id="toggle-sidebar-btn" type="button" aria-label="Ocultar o mostrar menú lateral" class="inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+          <span class="material-symbols-outlined" aria-hidden="true">menu_open</span>
+        </button>
+        <div>
+          <h1 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Reservas de Boletos</h1>
+          <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Terminal Terrestre de Loja</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <button id="theme-toggle" type="button" aria-label="Cambiar entre modo claro y oscuro" class="inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface">
+          <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <!-- Notifications -->
+        <button type="button" aria-label="Notificaciones (2 sin leer)" class="relative inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm tabular-nums">
+            <span class="text-label-sm" data-design-text-token="label-sm">2</span>
+          </span>
+        </button>
+
+        <div class="flex items-center gap-gutter-sm pl-gutter-sm border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-cta text-on-amber-cta font-label font-semibold">SJ</span>
+          <div class="hidden sm:flex flex-col">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface leading-tight" data-design-text-token="label-lg">Sofía Jaramillo</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Pasajero</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+      <!-- BOOKING FLOW VIEW -->
+      <div id="view-booking" class="flex flex-col gap-gutter-lg">
+        <!-- Persistent Breadcrumb -->
+        <nav aria-label="Progreso de reserva" class="flex flex-wrap items-center gap-gutter-xs text-label-md font-label bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-gutter-md py-gutter-sm">
+          <button type="button" data-step-nav="1" class="bc-btn inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold transition-colors duration-state-change">
+            <span class="tabular-nums">1.</span>
+            <span data-design-text-token="label-md">Salidas</span>
+          </button>
+          <span class="material-symbols-outlined text-light-on-surface-variant dark:text-dark-on-surface-variant text-body-lg" aria-hidden="true">chevron_right</span>
+          <button type="button" data-step-nav="2" class="bc-btn inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="tabular-nums">2.</span>
+            <span data-design-text-token="label-md">Asientos</span>
+          </button>
+          <span class="material-symbols-outlined text-light-on-surface-variant dark:text-dark-on-surface-variant text-body-lg" aria-hidden="true">chevron_right</span>
+          <button type="button" data-step-nav="3" class="bc-btn inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="tabular-nums">3.</span>
+            <span data-design-text-token="label-md">Ocupantes y confirmación</span>
+          </button>
+        </nav>
+
+        <!-- STEP 1: SALIDAS (Structure from image-c03d86) -->
+        <section id="step-salidas" class="flex flex-col gap-gutter-md">
+          <!-- Search Bar -->
+          <div class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-gutter-md grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end">
+            <label class="md:col-span-4 flex flex-col gap-1">
+              <span class="inline-flex items-center gap-1 text-label-sm font-label uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">trip_origin</span> Origen
+              </span>
+              <select id="search-origin" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface px-gutter-sm py-2.5 text-body-md">
+                <option value="Loja">Loja (Terminal Terrestre Reina del Cisne)</option>
+                <option value="Cuenca">Cuenca (Terminal Terrestre)</option>
+              </select>
+            </label>
+
+            <div class="hidden md:flex md:col-span-1 justify-center pb-1">
+              <button type="button" id="swap-route-btn" aria-label="Intercambiar origen y destino" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-primary dark:text-dark-primary hover:bg-light-surface-container">
+                <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
+              </button>
+            </div>
+
+            <label class="md:col-span-3 flex flex-col gap-1">
+              <span class="inline-flex items-center gap-1 text-label-sm font-label uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">location_on</span> Destino
+              </span>
+              <select id="search-dest" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface px-gutter-sm py-2.5 text-body-md">
+                <option value="Cuenca">Cuenca (Terminal Terrestre)</option>
+                <option value="Quito">Quito (Quitumbe)</option>
+                <option value="Guayaquil">Guayaquil (Terminal Terrestre)</option>
+                <option value="Machala">Machala (El Oro)</option>
+              </select>
+            </label>
+
+            <label class="md:col-span-2 flex flex-col gap-1">
+              <span class="inline-flex items-center gap-1 text-label-sm font-label uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">calendar_today</span> Fecha de viaje
+              </span>
+              <input id="search-date" type="date" value="2026-12-08" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface px-gutter-sm py-2.5 text-body-md font-label tabular-nums">
+            </label>
+
+            <div class="md:col-span-2">
+              <button type="button" id="search-turns-btn" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold hover:opacity-90 transition-opacity duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">search</span>
+                <span class="text-label-lg" data-design-text-token="label-lg">Consultar</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Route & Operator Filter Strip -->
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Salidas activas:</span>
+              <span id="active-route-pill" class="inline-flex items-center px-gutter-sm py-1 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Loja → Cuenca</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-gutter-xs">
+              <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant mr-1" data-design-text-token="label-sm">Operadora:</span>
+              <button type="button" data-coop-filter="all" class="coop-filter-btn px-gutter-sm py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm font-semibold">Todas (3)</button>
+              <button type="button" data-coop-filter="Loja Internacional" class="coop-filter-btn px-gutter-sm py-1 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">Loja Internacional</button>
+              <button type="button" data-coop-filter="Viajeros" class="coop-filter-btn px-gutter-sm py-1 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">Viajeros</button>
+              <button type="button" data-coop-filter="Unión Cariamanga" class="coop-filter-btn px-gutter-sm py-1 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">Unión Cariamanga</button>
+            </div>
+          </div>
+
+          <!-- Departures List -->
+          <div id="departures-list" class="flex flex-col gap-gutter-md">
+            <!-- Card 1 -->
+            <article data-coop="Loja Internacional" class="departure-card bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden">
+              <div class="p-gutter-lg flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg">
+                <!-- Left: Times & Timeline -->
+                <div class="flex items-center gap-gutter-lg flex-1">
+                  <div>
+                    <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">07:00 <span class="text-label-md font-label">AM</span></p>
+                    <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Loja</p>
+                  </div>
+                  <div class="flex-1 flex flex-col items-center gap-1 min-w-28">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">3h 30m</span>
+                    <div class="w-full flex items-center gap-1">
+                      <span class="w-2.5 h-2.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0"></span>
+                      <span class="flex-1 h-0.5 bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+                      <span class="w-2.5 h-2.5 rounded-full bg-amber-cta shrink-0"></span>
+                    </div>
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">210 Km</span>
+                  </div>
+                  <div>
+                    <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">10:30 <span class="text-label-md font-label">AM</span></p>
+                    <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Cuenca</p>
+                  </div>
+                </div>
+
+                <!-- Right: Coop, Seats, Price & CTA -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-gutter-md pt-gutter-md lg:pt-0 border-t lg:border-t-0 border-light-outline-variant dark:border-dark-outline-variant">
+                  <div class="flex flex-col sm:items-end gap-1">
+                    <p class="inline-flex items-center gap-1 font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">
+                      <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-title-md" aria-hidden="true">directions_bus</span>
+                      Cooperativa Loja Internacional
+                    </p>
+                    <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Unidad 14 · 14 asientos libres de 24</p>
+                    <p class="font-label text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="body-md">Tarifa referencial: $9.50</p>
+                  </div>
+                  <button type="button" data-select-trip="{&#34;coop&#34;:&#34;Cooperativa Loja Internacional&#34;,&#34;unit&#34;:&#34;14&#34;,&#34;dep&#34;:&#34;07:00 AM&#34;,&#34;arr&#34;:&#34;10:30 AM&#34;,&#34;dur&#34;:&#34;03h 30m&#34;,&#34;dist&#34;:&#34;210 Km&#34;,&#34;price&#34;:9.50}" class="select-trip-btn inline-flex items-center justify-center gap-1 px-gutter-lg py-3 rounded-lg bg-amber-cta text-on-amber-cta font-semibold hover:opacity-90 transition-opacity duration-state-change shrink-0">
+                    <span class="text-label-lg" data-design-text-token="label-lg">Seleccionar asientos</span>
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+                  </button>
+                </div>
+              </div>
+              <div class="px-gutter-lg py-2.5 bg-light-surface-container-low dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center gap-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">wifi</span> WiFi a bordo</span>
+                <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">ac_unit</span> Aire acondicionado</span>
+              </div>
+            </article>
+
+            <!-- Card 2 -->
+            <article data-coop="Viajeros" class="departure-card bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden">
+              <div class="p-gutter-lg flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg">
+                <div class="flex items-center gap-gutter-lg flex-1">
+                  <div>
+                    <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">08:45 <span class="text-label-md font-label">AM</span></p>
+                    <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Loja</p>
+                  </div>
+                  <div class="flex-1 flex flex-col items-center gap-1 min-w-28">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">3h 45m</span>
+                    <div class="w-full flex items-center gap-1">
+                      <span class="w-2.5 h-2.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0"></span>
+                      <span class="flex-1 h-0.5 bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+                      <span class="w-2.5 h-2.5 rounded-full bg-amber-cta shrink-0"></span>
+                    </div>
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">210 Km</span>
+                  </div>
+                  <div>
+                    <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">12:30 <span class="text-label-md font-label">PM</span></p>
+                    <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Cuenca</p>
+                  </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-gutter-md pt-gutter-md lg:pt-0 border-t lg:border-t-0 border-light-outline-variant dark:border-dark-outline-variant">
+                  <div class="flex flex-col sm:items-end gap-1">
+                    <p class="inline-flex items-center gap-1 font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">
+                      <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-title-md" aria-hidden="true">directions_bus</span>
+                      Cooperativa Viajeros
+                    </p>
+                    <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Unidad 07 · 6 asientos libres de 24</p>
+                    <p class="font-label text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="body-md">Tarifa referencial: $9.00</p>
+                  </div>
+                  <button type="button" data-select-trip="{&#34;coop&#34;:&#34;Cooperativa Viajeros&#34;,&#34;unit&#34;:&#34;07&#34;,&#34;dep&#34;:&#34;08:45 AM&#34;,&#34;arr&#34;:&#34;12:30 PM&#34;,&#34;dur&#34;:&#34;03h 45m&#34;,&#34;dist&#34;:&#34;210 Km&#34;,&#34;price&#34;:9.00}" class="select-trip-btn inline-flex items-center justify-center gap-1 px-gutter-lg py-3 rounded-lg bg-amber-cta text-on-amber-cta font-semibold hover:opacity-90 transition-opacity duration-state-change shrink-0">
+                    <span class="text-label-lg" data-design-text-token="label-lg">Seleccionar asientos</span>
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+                  </button>
+                </div>
+              </div>
+              <div class="px-gutter-lg py-2.5 bg-light-surface-container-low dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center gap-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">usb</span> Cargador USB individual</span>
+                <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">airline_seat_recline_extra</span> Asientos reclinables 140°</span>
+              </div>
+            </article>
+
+            <!-- Card 3 -->
+            <article data-coop="Unión Cariamanga" class="departure-card bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden">
+              <div class="p-gutter-lg flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg">
+                <div class="flex items-center gap-gutter-lg flex-1">
+                  <div>
+                    <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">14:15 <span class="text-label-md font-label">PM</span></p>
+                    <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Loja</p>
+                  </div>
+                  <div class="flex-1 flex flex-col items-center gap-1 min-w-28">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">3h 40m</span>
+                    <div class="w-full flex items-center gap-1">
+                      <span class="w-2.5 h-2.5 rounded-full bg-light-primary dark:bg-dark-primary shrink-0"></span>
+                      <span class="flex-1 h-0.5 bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+                      <span class="w-2.5 h-2.5 rounded-full bg-amber-cta shrink-0"></span>
+                    </div>
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">210 Km</span>
+                  </div>
+                  <div>
+                    <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">17:55 <span class="text-label-md font-label">PM</span></p>
+                    <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Cuenca</p>
+                  </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-gutter-md pt-gutter-md lg:pt-0 border-t lg:border-t-0 border-light-outline-variant dark:border-dark-outline-variant">
+                  <div class="flex flex-col sm:items-end gap-1">
+                    <p class="inline-flex items-center gap-1 font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">
+                      <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-title-md" aria-hidden="true">directions_bus</span>
+                      Cooperativa Unión Cariamanga
+                    </p>
+                    <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Unidad 19 · 16 asientos libres de 24</p>
+                    <p class="font-label text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="body-md">Tarifa referencial: $9.50</p>
+                  </div>
+                  <button type="button" data-select-trip="{&#34;coop&#34;:&#34;Cooperativa Unión Cariamanga&#34;,&#34;unit&#34;:&#34;19&#34;,&#34;dep&#34;:&#34;14:15 PM&#34;,&#34;arr&#34;:&#34;17:55 PM&#34;,&#34;dur&#34;:&#34;03h 40m&#34;,&#34;dist&#34;:&#34;210 Km&#34;,&#34;price&#34;:9.50}" class="select-trip-btn inline-flex items-center justify-center gap-1 px-gutter-lg py-3 rounded-lg bg-amber-cta text-on-amber-cta font-semibold hover:opacity-90 transition-opacity duration-state-change shrink-0">
+                    <span class="text-label-lg" data-design-text-token="label-lg">Seleccionar asientos</span>
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+                  </button>
+                </div>
+              </div>
+              <div class="px-gutter-lg py-2.5 bg-light-surface-container-low dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center gap-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">wifi</span> WiFi a bordo</span>
+                <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">usb</span> Puertos USB</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- STEP 2: ASIENTOS (Structure from image-6c3bc1) -->
+        <section id="step-asientos" class="hidden flex flex-col gap-gutter-lg">
+          <!-- Trip Summary Header Banner -->
+          <div class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden">
+            <div class="p-gutter-lg flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+              <div class="flex items-start gap-gutter-md">
+                <span class="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shrink-0">
+                  <span class="material-symbols-outlined" aria-hidden="true">directions_bus</span>
+                </span>
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span id="s2-coop" class="uppercase font-semibold text-light-primary dark:text-dark-primary">COOPERATIVA LOJA INTERNACIONAL</span>
+                    <span>·</span>
+                    <span id="s2-unit">Unidad #14 · Estándar</span>
+                  </div>
+                  <p class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">
+                    <span id="s2-origin">Loja</span> → <span id="s2-dest">Cuenca</span>
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <div class="px-gutter-md py-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">Salida</p>
+                  <p id="s2-dep" class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">07:00 AM</p>
+                </div>
+                <div class="px-gutter-md py-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">Tiempo est.</p>
+                  <p id="s2-dur" class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">03h 30m</p>
+                </div>
+                <div class="px-gutter-md py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+                  <p class="font-label text-label-sm uppercase">Tarifa regular</p>
+                  <p id="s2-price" class="font-headline text-headline-md tabular-nums">$9.50</p>
+                </div>
+              </div>
+            </div>
+            <div class="px-gutter-lg py-2 bg-light-surface-container-low dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <div class="flex flex-wrap items-center gap-gutter-md">
+                <span>Climatizado</span>
+                <span>Carga USB en asiento</span>
+                <span>Wi-Fi a bordo</span>
+              </div>
+              <span>CHASIS: HINO AK8JRSA</span>
+            </div>
+          </div>
+
+          <!-- Two-Column Seat Map + Summary -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+            <!-- Left: Legend + Bus Croquis -->
+            <div class="lg:col-span-8 flex flex-col gap-gutter-md">
+              <!-- Legend -->
+              <div class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-gutter-md">
+                <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant mb-gutter-sm" data-design-text-token="label-sm">Guía de estados de butacas</p>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm font-label text-label-sm">
+                  <div class="flex items-center gap-gutter-xs p-2 rounded border border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="w-4 h-4 rounded border border-light-outline-variant bg-light-surface-container-lowest shrink-0"></span>
+                    <span>Disponible</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-xs p-2 rounded border border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="w-4 h-4 rounded bg-amber-cta shrink-0"></span>
+                    <span>Seleccionado</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-xs p-2 rounded border border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="w-4 h-4 rounded bg-warning/30 border border-warning shrink-0"></span>
+                    <span>Reservado</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-xs p-2 rounded border border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="w-4 h-4 rounded bg-light-surface-dim dark:bg-dark-surface-container-highest shrink-0"></span>
+                    <span>Confirmado</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bus Seat Croquis -->
+              <div class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md items-center">
+                <div class="w-full max-w-lg rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+                  <div class="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+                    <span class="font-label text-label-md font-semibold uppercase" data-design-text-token="label-md">Frente / Cabina de mando</span>
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Parabrisas panorámico</span>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-gutter-sm">
+                    <div class="flex items-center gap-gutter-xs p-gutter-sm rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+                      <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" aria-hidden="true">airline_seat_recline_normal</span>
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Conductor</span>
+                    </div>
+                    <div class="flex items-center gap-gutter-xs p-gutter-sm rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+                      <span class="material-symbols-outlined text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">door_front</span>
+                      <span class="font-label text-label-md" data-design-text-token="label-md">Puerta de acceso</span>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-5 gap-gutter-xs text-center font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span>Ventana</span>
+                    <span>Pasillo</span>
+                    <span>PASILLO</span>
+                    <span>Pasillo</span>
+                    <span>Ventana</span>
+                  </div>
+
+                  <div id="seat-grid" class="flex flex-col gap-gutter-xs">
+                    <!-- Rows rendered by script -->
+                  </div>
+                </div>
+                <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center" data-design-text-token="label-sm">
+                  Toca o haz clic sobre cualquier asiento libre para agregarlo o retirarlo de tu selección. Máximo 5 asientos.
+                </p>
+              </div>
+            </div>
+
+            <!-- Right: Selection Summary -->
+            <aside class="lg:col-span-4 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Resumen de selección</span>
+                <span id="s2-seat-count-badge" class="px-2.5 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm font-semibold tabular-nums">2 ASIENTOS</span>
+              </div>
+
+              <div>
+                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg"><span id="s2-summary-route">Loja a Cuenca</span></h2>
+                <p id="s2-summary-meta" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Hoy · Salida 07:00 AM · Bus #14</p>
+              </div>
+
+              <div class="border-t border-light-outline-variant dark:border-dark-outline-variant pt-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Asientos seleccionados</span>
+                <div id="s2-selected-list" class="flex flex-col gap-gutter-xs"></div>
+              </div>
+
+              <div class="rounded-lg bg-warning/15 border border-warning/40 p-gutter-sm flex items-start gap-gutter-xs">
+                <span class="material-symbols-outlined text-warning shrink-0 text-title-md" aria-hidden="true">info</span>
+                <p class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">
+                  Seleccionar no bloquea los asientos; se verifican al registrar la reserva.
+                </p>
+              </div>
+
+              <button id="goto-step3-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs py-3 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold hover:opacity-90 transition-opacity duration-state-change">
+                <span class="text-label-lg" data-design-text-token="label-lg">Continuar a ocupantes</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+              </button>
+
+              <button id="back-to-salidas-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs py-2.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-medium hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+                <span class="text-label-md" data-design-text-token="label-md">Volver a salidas</span>
+              </button>
+            </aside>
+          </div>
+        </section>
+
+        <!-- STEP 3: OCUPANTES Y CONFIRMACIÓN (Structure from image-564cca) -->
+        <section id="step-ocupantes" class="hidden flex flex-col gap-gutter-lg">
+          <!-- Top Trip & Assigned Seats Card -->
+          <div class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+            <div class="lg:col-span-8 flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">directions_bus</span>
+                  </span>
+                  <div>
+                    <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Cooperativa</p>
+                    <p id="s3-coop" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Cooperativa Loja Internacional</p>
+                  </div>
+                </div>
+                <span id="s3-unit" class="px-gutter-sm py-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-sm tabular-nums">Unidad No. 14</span>
+              </div>
+
+              <div class="flex items-center gap-gutter-lg">
+                <div>
+                  <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Origen</p>
+                  <p id="s3-origin" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Loja</p>
+                  <p id="s3-dep" class="font-label text-label-md font-semibold tabular-nums">07:00 AM</p>
+                </div>
+                <div class="flex-1 flex flex-col items-center gap-1">
+                  <span id="s3-dur" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">03h 30m aprox.</span>
+                  <div class="w-full flex items-center gap-1">
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-primary dark:bg-dark-primary"></span>
+                    <span class="flex-1 h-0.5 bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-cta"></span>
+                  </div>
+                  <span id="s3-dist" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">210 Km</span>
+                </div>
+                <div class="text-right">
+                  <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Destino</p>
+                  <p id="s3-dest" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Cuenca</p>
+                  <p id="s3-arr" class="font-label text-label-md font-semibold tabular-nums">10:30 AM</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 lg:border-l border-light-outline-variant dark:border-dark-outline-variant lg:pl-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Asientos asignados</span>
+                <span id="s3-places-badge" class="px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm font-semibold tabular-nums">2 Lugares</span>
+              </div>
+              <div id="s3-seat-chips" class="grid grid-cols-2 gap-gutter-xs"></div>
+              <div class="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="font-title text-title-md" data-design-text-token="title-md">Subtotal</span>
+                <span id="s3-subtotal" class="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums">$19.00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Two-Column Passenger Forms + Final Summary -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+            <!-- Left: Passenger Forms -->
+            <div class="lg:col-span-8 flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Datos de Pasajeros</h2>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Requeridos por la Agencia Nacional de Tránsito (ANT)</p>
+                </div>
+                <span id="s3-forms-count" class="px-2.5 py-1 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant font-label text-label-sm tabular-nums">2 de 2 Completos</span>
+              </div>
+
+              <div id="passenger-forms-container" class="flex flex-col gap-gutter-md"></div>
+            </div>
+
+            <!-- Right: Final Summary -->
+            <aside class="lg:col-span-4 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Resumen Final</h2>
+                <span class="px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm">Paso 3 de 3</span>
+              </div>
+
+              <div id="s3-breakdown" class="flex flex-col gap-gutter-xs text-body-md border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm"></div>
+
+              <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-title text-title-md" data-design-text-token="title-md">Total a pagar</span>
+                  <span id="s3-total" class="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums">$19.20</span>
+                </div>
+                <div class="flex items-start gap-gutter-xs text-warning">
+                  <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">info</span>
+                  <p class="font-label text-label-sm" data-design-text-token="label-sm">
+                    Deberá acercarse a ventanilla a pagar este valor en el tiempo establecido para confirmar la reserva.
+                  </p>
+                </div>
+              </div>
+
+              <button id="register-reservation-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs py-3 rounded-lg bg-amber-cta text-on-amber-cta font-semibold hover:opacity-90 transition-opacity duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">assignment_turned_in</span>
+                <span class="text-label-lg" data-design-text-token="label-lg">Registrar reserva</span>
+              </button>
+
+              <button id="modify-seats-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs py-2.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-medium hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_seat</span>
+                <span class="text-label-md" data-design-text-token="label-md">Modificar asientos en croquis</span>
+              </button>
+            </aside>
+          </div>
+        </section>
+      </div>
+
+      <!-- HISTORY VIEW: MI HISTORIAL (Structure from image-d91724) -->
+      <section id="view-history" class="hidden flex flex-col gap-gutter-lg">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Mis Reservas</h2>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Consulta el historial de tus reservas junto a su estado.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <div class="px-gutter-md py-2 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" aria-hidden="true">airline_seat_recline_normal</span>
+              <div>
+                <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Asientos vigentes</p>
+                <p class="font-title text-title-md tabular-nums">3 pasajes</p>
+              </div>
+            </div>
+            <div class="px-gutter-md py-2 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-light-primary dark:text-dark-primary" aria-hidden="true">confirmation_number</span>
+              <div>
+                <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Total reservado</p>
+                <p class="font-title text-title-md tabular-nums">$38.50</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div class="inline-flex flex-wrap gap-gutter-xs p-1 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <button type="button" data-hist-filter="all" class="hist-filter-btn px-gutter-sm py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low font-label text-label-md font-semibold">Todos</button>
+            <button type="button" data-hist-filter="reservada" class="hist-filter-btn px-gutter-sm py-1.5 rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Reservadas</button>
+            <button type="button" data-hist-filter="confirmada" class="hist-filter-btn px-gutter-sm py-1.5 rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Confirmadas</button>
+            <button type="button" data-hist-filter="cancelada" class="hist-filter-btn px-gutter-sm py-1.5 rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Canceladas</button>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Sincronizado: Hace 1 min</span>
+        </div>
+
+        <!-- History Ticket Cards -->
+        <div id="history-cards-container" class="flex flex-col gap-gutter-md">
+          <!-- Ticket 1: Reservada -->
+          <article data-status="reservada" class="hist-card bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+            <div class="lg:col-span-8 p-gutter-lg flex flex-col gap-gutter-md border-b lg:border-b-0 lg:border-r border-dashed border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="px-2.5 py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm font-semibold uppercase">Cooperativa Loja Internacional</span>
+                  <span class="font-label text-label-md font-semibold tabular-nums">EC-AND-4482</span>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning text-on-warning font-label text-label-sm font-semibold">RESERVADA · Pendiente Pago</span>
+              </div>
+
+              <div class="flex items-center gap-gutter-lg">
+                <div>
+                  <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Origen</p>
+                  <p class="font-headline text-title-lg" data-design-text-token="title-lg">Loja</p>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hoy · 07:00 AM</p>
+                </div>
+                <div class="flex-1 flex flex-col items-center gap-1">
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Directo · ~3h 30m</span>
+                  <div class="w-full flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"></span>
+                    <span class="flex-1 h-0.5 bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+                    <span class="w-2 h-2 rounded-full bg-amber-cta"></span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Destino</p>
+                  <p class="font-headline text-title-lg" data-design-text-token="title-lg">Cuenca</p>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hoy · 10:30 AM</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex items-center gap-gutter-xs font-label text-label-sm">
+                  <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Asientos seleccionados:</span>
+                  <span class="px-2 py-0.5 rounded bg-light-primary text-light-on-primary font-semibold tabular-nums">07</span>
+                  <span class="px-2 py-0.5 rounded bg-light-primary text-light-on-primary font-semibold tabular-nums">08</span>
+                </div>
+                <button type="button" class="cancel-ticket-btn inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded border border-light-error text-light-error dark:text-dark-error font-label text-label-sm font-semibold hover:bg-light-error/10">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">cancel</span>
+                  Cancelar Reserva
+                </button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 p-gutter-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col justify-between gap-gutter-md">
+              <div>
+                <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant mb-gutter-xs">Comprobante digital</p>
+                <div class="flex items-center justify-between text-body-md">
+                  <span>Total a pagar</span>
+                  <span class="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums">$19.20</span>
+                </div>
+              </div>
+              <div class="flex flex-col items-center gap-1 py-gutter-sm border-y border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="w-full h-8 bg-[repeating-linear-gradient(90deg,currentColor_0,currentColor_3px,transparent_3px,transparent_7px)] opacity-80"></div>
+                <span class="font-label text-label-md font-semibold tabular-nums">Código de reserva: EC-AND-4482</span>
+              </div>
+              <div class="flex items-center justify-between font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span>Pasajero: Sofía J.</span>
+                <span>Plazo: 10 min antes</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Ticket 2: Confirmada -->
+          <article data-status="confirmada" class="hist-card bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+            <div class="lg:col-span-8 p-gutter-lg flex flex-col gap-gutter-md border-b lg:border-b-0 lg:border-r border-dashed border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="px-2.5 py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm font-semibold uppercase">Cooperativa Unión Cariamanga</span>
+                  <span class="font-label text-label-md font-semibold tabular-nums">EC-SUR-1093</span>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success text-on-success font-label text-label-sm font-semibold">CONFIRMADA · Pagada en Ventanilla</span>
+              </div>
+
+              <div class="flex items-center gap-gutter-lg">
+                <div>
+                  <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Origen</p>
+                  <p class="font-headline text-title-lg" data-design-text-token="title-lg">Loja</p>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Mañana · 19:30 PM</p>
+                </div>
+                <div class="flex-1 flex flex-col items-center gap-1">
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nocturno VIP · ~11h 00m</span>
+                  <div class="w-full flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"></span>
+                    <span class="flex-1 h-0.5 bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+                    <span class="w-2 h-2 rounded-full bg-amber-cta"></span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Destino</p>
+                  <p class="font-headline text-title-lg" data-design-text-token="title-lg">Quito</p>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Pasado mañana · 06:30 AM</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-gutter-xs font-label text-label-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Asiento asignado:</span>
+                <span class="px-2 py-0.5 rounded bg-light-primary text-light-on-primary font-semibold tabular-nums">14</span>
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Ejecutivo Semi-cama 160°</span>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 p-gutter-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col justify-between gap-gutter-md">
+              <div>
+                <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant mb-gutter-xs">Comprobante digital</p>
+                <div class="flex items-center justify-between text-body-md">
+                  <span>Total liquidado</span>
+                  <span class="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums">$20.00</span>
+                </div>
+              </div>
+              <div class="flex flex-col items-center gap-1 py-gutter-sm border-y border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="w-full h-8 bg-[repeating-linear-gradient(90deg,currentColor_0,currentColor_3px,transparent_3px,transparent_7px)] opacity-80"></div>
+                <span class="font-label text-label-md font-semibold tabular-nums">Código de reserva: EC-SUR-1093</span>
+              </div>
+              <div class="flex items-center justify-between font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span>Pasajero: Sofía J.</span>
+                <span>Boleto emitido</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Ticket 3: Cancelada -->
+          <article data-status="cancelada" class="hist-card bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 opacity-80">
+            <div class="lg:col-span-8 p-gutter-lg flex flex-col gap-gutter-md border-b lg:border-b-0 lg:border-r border-dashed border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="px-2.5 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm font-semibold uppercase">Cooperativa Viajeros</span>
+                  <span class="font-label text-label-md font-semibold tabular-nums">EC-AND-3310</span>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm font-semibold">CANCELADA · Liberado voluntariamente</span>
+              </div>
+
+              <div class="flex items-center gap-gutter-lg">
+                <div>
+                  <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Origen</p>
+                  <p class="font-headline text-title-lg" data-design-text-token="title-lg">Loja</p>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">12 Oct · 14:00 PM</p>
+                </div>
+                <div class="flex-1 flex flex-col items-center gap-1">
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cancelado</span>
+                  <div class="w-full h-0.5 bg-light-outline-variant dark:bg-dark-outline-variant"></div>
+                </div>
+                <div class="text-right">
+                  <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Destino</p>
+                  <p class="font-headline text-title-lg" data-design-text-token="title-lg">Guayaquil</p>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">12 Oct · 22:30 PM</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 p-gutter-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col justify-between gap-gutter-md">
+              <div class="flex items-center justify-between text-body-md">
+                <span>Monto cobrado</span>
+                <span class="font-headline text-title-lg tabular-nums">$0.00 USD</span>
+              </div>
+              <div class="rounded-lg border border-dashed border-light-error p-gutter-sm text-center">
+                <p class="font-label text-label-lg font-semibold text-light-error dark:text-dark-error uppercase">Anulado</p>
+                <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Asientos liberados sin cargo</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="reservation-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="hidden fixed inset-0 z-50 bg-dark-surface-container-lowest/70 flex items-center justify-center p-gutter-md">
+    <div class="w-full max-w-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-gutter-xl shadow-2xl flex flex-col gap-gutter-md text-center">
+      <span class="mx-auto inline-flex items-center justify-center w-14 h-14 rounded-full bg-success/15 text-success">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">check_circle</span>
+      </span>
+      <h2 id="modal-title" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">¡Reserva generada!</h2>
+      <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+        Se ha registrado tu reserva correctamente. Acércate a ventanilla con este código para completar el pago:
+      </p>
+      <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-primary p-gutter-md">
+        <p class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Código de reserva</p>
+        <p id="modal-code" class="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums mt-1">EC-AND-4482</p>
+      </div>
+      <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">
+        Para consultar más detalles, comprobante y estado de tu viaje, accede a <strong>Mi historial</strong> en el menú lateral.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-gutter-sm pt-gutter-xs">
+        <button id="modal-close-btn" type="button" class="flex-1 py-2.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md font-medium">Cerrar</button>
+        <button id="modal-goto-history-btn" type="button" class="flex-1 py-2.5 rounded-lg bg-amber-cta text-on-amber-cta font-label text-label-lg font-semibold">Ir a Mi historial</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById('app-sidebar');
+    const labels = document.querySelectorAll('.sidebar-label');
+    document.getElementById('toggle-sidebar-btn').addEventListener('click', () => {
+      sidebar.classList.toggle('w-64');
+      sidebar.classList.toggle('w-20');
+      labels.forEach(el => el.classList.toggle('hidden'));
+    });
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+
+    // View switching (Booking vs Mi historial)
+    const navReservar = document.getElementById('nav-reservar');
+    const navHistorial = document.getElementById('nav-historial');
+    const viewBooking = document.getElementById('view-booking');
+    const viewHistory = document.getElementById('view-history');
+
+    function setMainView(view) {
+      const isBooking = view === 'booking';
+      viewBooking.classList.toggle('hidden', !isBooking);
+      viewHistory.classList.toggle('hidden', isBooking);
+      [navReservar, navHistorial].forEach(btn => {
+        const active = btn.dataset.viewTarget === view;
+        btn.classList.toggle('bg-light-primary', active);
+        btn.classList.toggle('dark:bg-dark-primary', active);
+        btn.classList.toggle('text-light-on-primary', active);
+        btn.classList.toggle('dark:text-dark-on-primary', active);
+        btn.classList.toggle('font-semibold', active);
+        btn.classList.toggle('text-light-on-surface-variant', !active);
+        btn.classList.toggle('dark:text-dark-on-surface-variant', !active);
+      });
+    }
+    navReservar.addEventListener('click', () => setMainView('booking'));
+    navHistorial.addEventListener('click', () => setMainView('history'));
+    if (window.location.hash === '#historial') setMainView('history');
+
+    // Booking state
+    let currentStep = 1;
+    let activeTrip = { coop: 'Cooperativa Loja Internacional', unit: '14', dep: '07:00 AM', arr: '10:30 AM', dur: '03h 30m', dist: '210 Km', price: 9.50 };
+    const selectedSeats = new Set([7, 8]);
+    const soldSeats = new Set([2, 3, 12, 13, 14, 22]);
+    const reservedSeats = new Set([5, 11, 19]);
+
+    const stepEls = {
+      1: document.getElementById('step-salidas'),
+      2: document.getElementById('step-asientos'),
+      3: document.getElementById('step-ocupantes')
+    };
+    const bcBtns = document.querySelectorAll('.bc-btn');
+
+    function goToStep(step) {
+      currentStep = step;
+      Object.keys(stepEls).forEach(k => stepEls[k].classList.toggle('hidden', Number(k) !== step));
+      bcBtns.forEach(btn => {
+        const active = Number(btn.dataset.stepNav) === step;
+        btn.classList.toggle('bg-light-primary', active);
+        btn.classList.toggle('dark:bg-dark-primary', active);
+        btn.classList.toggle('text-light-on-primary', active);
+        btn.classList.toggle('dark:text-dark-on-primary', active);
+        btn.classList.toggle('font-semibold', active);
+        btn.classList.toggle('text-light-on-surface-variant', !active);
+        btn.classList.toggle('dark:text-dark-on-surface-variant', !active);
+      });
+      if (step === 2) syncStep2();
+      if (step === 3) syncStep3();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    bcBtns.forEach(btn => btn.addEventListener('click', () => goToStep(Number(btn.dataset.stepNav))));
+
+    // Step 1 interactions
+    document.getElementById('search-turns-btn').addEventListener('click', () => {
+      const orig = document.getElementById('search-origin').value;
+      const dest = document.getElementById('search-dest').value;
+      document.getElementById('active-route-pill').textContent = `${orig} → ${dest}`;
+    });
+    document.getElementById('swap-route-btn').addEventListener('click', () => {
+      const origEl = document.getElementById('search-origin');
+      const destEl = document.getElementById('search-dest');
+      const tmp = origEl.value;
+      if (Array.from(origEl.options).some(o => o.value === destEl.value)) {
+        origEl.value = destEl.value;
+        destEl.value = tmp;
+        document.getElementById('active-route-pill').textContent = `${origEl.value} → ${destEl.value}`;
+      }
+    });
+    document.querySelectorAll('.coop-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const f = btn.dataset.coopFilter;
+        document.querySelectorAll('.coop-filter-btn').forEach(b => {
+          const act = b === btn;
+          b.classList.toggle('bg-light-primary', act);
+          b.classList.toggle('dark:bg-dark-primary', act);
+          b.classList.toggle('text-light-on-primary', act);
+          b.classList.toggle('dark:text-dark-on-primary', act);
+          b.classList.toggle('font-semibold', act);
+        });
+        document.querySelectorAll('.departure-card').forEach(card => {
+          card.classList.toggle('hidden', f !== 'all' && card.dataset.coop !== f);
+        });
+      });
+    });
+    document.querySelectorAll('.select-trip-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTrip = JSON.parse(btn.dataset.selectTrip);
+        goToStep(2);
+      });
+    });
+
+    // Step 2: Bus Seat Grid (6 rows x 4 seats = 24)
+    const seatGrid = document.getElementById('seat-grid');
+    function renderSeatGrid() {
+      seatGrid.innerHTML = '';
+      for (let row = 0; row < 6; row++) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'grid grid-cols-5 gap-gutter-xs items-center';
+        const nums = [row * 4 + 1, row * 4 + 2, null, row * 4 + 3, row * 4 + 4];
+        nums.forEach(num => {
+          if (num === null) {
+            const aisle = document.createElement('span');
+            aisle.className = 'text-center font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums';
+            aisle.textContent = `F-0${row + 1}`;
+            rowDiv.appendChild(aisle);
+            return;
+          }
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const label = String(num).padStart(2, '0');
+          btn.className = 'py-2 rounded-lg font-label text-label-md tabular-nums flex flex-col items-center justify-center transition-colors duration-state-change ';
+          if (soldSeats.has(num)) {
+            btn.disabled = true;
+            btn.className += 'bg-light-surface-dim dark:bg-dark-surface-container-highest text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-not-allowed';
+            btn.innerHTML = `<span>${label}</span><span class="text-[10px]">Vendido</span>`;
+          } else if (reservedSeats.has(num)) {
+            btn.disabled = true;
+            btn.className += 'bg-warning/20 border border-warning/50 text-light-on-surface dark:text-dark-on-surface cursor-not-allowed';
+            btn.innerHTML = `<span>${label}</span><span class="text-[10px]">Res.</span>`;
+          } else if (selectedSeats.has(num)) {
+            btn.className += 'bg-amber-cta text-on-amber-cta font-semibold';
+            btn.innerHTML = `<span>${label}</span><span class="text-[10px]">Elegido</span>`;
+          } else {
+            btn.className += 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary';
+            btn.innerHTML = `<span>${label}</span><span class="text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Libre</span>`;
+          }
+          btn.addEventListener('click', () => {
+            if (soldSeats.has(num) || reservedSeats.has(num)) return;
+            if (selectedSeats.has(num)) {
+              selectedSeats.delete(num);
+            } else if (selectedSeats.size < 5) {
+              selectedSeats.add(num);
+            }
+            renderSeatGrid();
+            syncStep2Summary();
+          });
+          rowDiv.appendChild(btn);
+        });
+        seatGrid.appendChild(rowDiv);
+      }
+    }
+
+    function seatPos(num) {
+      const mod = (num - 1) % 4;
+      const fila = Math.floor((num - 1) / 4) + 1;
+      const tipo = (mod === 0 || mod === 3) ? 'Ventana' : 'Pasillo';
+      return { fila, tipo };
+    }
+
+    function syncStep2Summary() {
+      const listEl = document.getElementById('s2-selected-list');
+      const arr = Array.from(selectedSeats).sort((a, b) => a - b);
+      document.getElementById('s2-seat-count-badge').textContent = `${arr.length} ${arr.length === 1 ? 'ASIENTO' : 'ASIENTOS'}`;
+      listEl.innerHTML = arr.length ? arr.map(n => {
+        const p = seatPos(n);
+        return `
+          <div class="flex items-center justify-between p-gutter-sm rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="w-8 h-8 rounded bg-light-primary text-light-on-primary font-label text-label-md font-semibold inline-flex items-center justify-center tabular-nums">${String(n).padStart(2, '0')}</span>
+              <div>
+                <p class="font-label text-label-md font-semibold">Asiento ${String(n).padStart(2, '0')}</p>
+                <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Fila ${p.fila} · ${p.tipo}</p>
+              </div>
+            </div>
+            <span class="font-label text-label-md font-semibold tabular-nums">$${activeTrip.price.toFixed(2)}</span>
+          </div>
+        `;
+      }).join('') : '<p class="font-label text-label-sm text-light-on-surface-variant">Selecciona al menos un asiento en el croquis.</p>';
+    }
+
+    function syncStep2() {
+      const orig = document.getElementById('search-origin').value;
+      const dest = document.getElementById('search-dest').value;
+      document.getElementById('s2-coop').textContent = activeTrip.coop.toUpperCase();
+      document.getElementById('s2-unit').textContent = `Unidad #${activeTrip.unit} · Estándar`;
+      document.getElementById('s2-origin').textContent = orig;
+      document.getElementById('s2-dest').textContent = dest;
+      document.getElementById('s2-dep').textContent = activeTrip.dep;
+      document.getElementById('s2-dur').textContent = activeTrip.dur;
+      document.getElementById('s2-price').textContent = `$${activeTrip.price.toFixed(2)}`;
+      document.getElementById('s2-summary-route').textContent = `${orig} a ${dest}`;
+      document.getElementById('s2-summary-meta').textContent = `Hoy · Salida ${activeTrip.dep} · Bus #${activeTrip.unit}`;
+      renderSeatGrid();
+      syncStep2Summary();
+    }
+
+    document.getElementById('goto-step3-btn').addEventListener('click', () => {
+      if (selectedSeats.size === 0) return;
+      goToStep(3);
+    });
+    document.getElementById('back-to-salidas-btn').addEventListener('click', () => goToStep(1));
+    document.getElementById('modify-seats-btn').addEventListener('click', () => goToStep(2));
+
+    // Step 3: Occupants & Confirmation
+    function syncStep3() {
+      const orig = document.getElementById('search-origin').value;
+      const dest = document.getElementById('search-dest').value;
+      const arr = Array.from(selectedSeats).sort((a, b) => a - b);
+      const sub = arr.length * activeTrip.price;
+      const fee = 0.20;
+      const total = sub + fee;
+
+      document.getElementById('s3-coop').textContent = activeTrip.coop;
+      document.getElementById('s3-unit').textContent = `Unidad No. ${activeTrip.unit}`;
+      document.getElementById('s3-origin').textContent = orig;
+      document.getElementById('s3-dest').textContent = dest;
+      document.getElementById('s3-dep').textContent = activeTrip.dep;
+      document.getElementById('s3-arr').textContent = activeTrip.arr;
+      document.getElementById('s3-dur').textContent = `${activeTrip.dur} aprox.`;
+      document.getElementById('s3-dist').textContent = activeTrip.dist;
+      document.getElementById('s3-places-badge').textContent = `${arr.length} ${arr.length === 1 ? 'Lugar' : 'Lugares'}`;
+      document.getElementById('s3-subtotal').textContent = `$${sub.toFixed(2)}`;
+      document.getElementById('s3-total').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('s3-forms-count').textContent = `${arr.length} de ${arr.length} Completos`;
+
+      document.getElementById('s3-seat-chips').innerHTML = arr.map(n => {
+        const p = seatPos(n);
+        return `
+          <div class="p-gutter-xs rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container">
+            <div class="flex items-center justify-between font-label text-label-sm">
+              <span>Nro.</span>
+              <span class="px-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low">${p.tipo}</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-0.5">
+              <span class="font-headline text-title-lg tabular-nums">${String(n).padStart(2, '0')}</span>
+              <span class="font-label text-label-sm tabular-nums">$${activeTrip.price.toFixed(2)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('s3-breakdown').innerHTML = arr.map((n, idx) => `
+        <div class="flex items-center justify-between">
+          <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Pasaje ${idx + 1} (Asiento ${String(n).padStart(2, '0')} · Regular)</span>
+          <span class="font-label tabular-nums">$${activeTrip.price.toFixed(2)}</span>
+        </div>
+      `).join('') + `
+        <div class="flex items-center justify-between">
+          <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Tasa de terminal (${arr.length} pasajero${arr.length > 1 ? 's' : ''})</span>
+          <span class="font-label tabular-nums">$${fee.toFixed(2)}</span>
+        </div>
+      `;
+
+      const formsContainer = document.getElementById('passenger-forms-container');
+      formsContainer.innerHTML = arr.map((n, idx) => {
+        const p = seatPos(n);
+        const isFirst = idx === 0;
+        return `
+          <article class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg font-semibold inline-flex items-center justify-center tabular-nums">${String(n).padStart(2, '0')}</span>
+                <div>
+                  <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">${isFirst ? 'Primer Pasajero (Titular)' : `Pasajero ${idx + 1}`}</h3>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ubicación ${p.tipo} · Asiento ${String(n).padStart(2, '0')}</p>
+                </div>
+              </div>
+              <select class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-gutter-sm py-1.5 text-label-md font-label">
+                <option>Tarifa Regular ($${activeTrip.price.toFixed(2)})</option>
+                <option>Preferencial 50% ($${(activeTrip.price * 0.5).toFixed(2)})</option>
+              </select>
+            </div>
+            ${isFirst ? `
+              <label class="inline-flex items-center gap-gutter-xs p-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container font-label text-label-md">
+                <input type="checkbox" checked class="rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+                <span>Usar datos de mi perfil</span>
+              </label>
+            ` : ''}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Nombres</span>
+                <input type="text" value="${isFirst ? 'Sofía Alejandra' : 'Elena Beatriz'}" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-gutter-sm py-2 text-body-md">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Apellidos</span>
+                <input type="text" value="${isFirst ? 'Jaramillo Mora' : 'Paredes Loaiza'}" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-gutter-sm py-2 text-body-md">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Cédula / Doc. Identidad</span>
+                <input type="text" value="${isFirst ? '1104829102' : '1105948371'}" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-gutter-sm py-2 text-body-md font-label tabular-nums">
+              </label>
+            </div>
+            ${isFirst ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Correo electrónico</span>
+                  <input type="email" value="sofia.jaramillo@lojavia.ec" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-gutter-sm py-2 text-body-md">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Teléfono de contacto</span>
+                  <input type="tel" value="098 712 3450" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-gutter-sm py-2 text-body-md font-label tabular-nums">
+                </label>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    // Modal & History interactions
+    const modal = document.getElementById('reservation-modal');
+    document.getElementById('register-reservation-btn').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+    });
+    document.getElementById('modal-close-btn').addEventListener('click', () => {
+      modal.classList.add('hidden');
+    });
+    document.getElementById('modal-goto-history-btn').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      setMainView('history');
+    });
+
+    // History filter tabs
+    document.querySelectorAll('.hist-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const f = btn.dataset.histFilter;
+        document.querySelectorAll('.hist-filter-btn').forEach(b => {
+          const act = b === btn;
+          b.classList.toggle('bg-light-surface-container-lowest', act);
+          b.classList.toggle('dark:bg-dark-surface-container-low', act);
+          b.classList.toggle('font-semibold', act);
+          b.classList.toggle('text-light-on-surface-variant', !act);
+        });
+        document.querySelectorAll('.hist-card').forEach(card => {
+          card.classList.toggle('hidden', f !== 'all' && card.dataset.status !== f);
+        });
+      });
+    });
+
+    document.querySelectorAll('.cancel-ticket-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const card = btn.closest('.hist-card');
+        card.dataset.status = 'cancelada';
+        btn.outerHTML = '<span class="font-label text-label-sm text-light-error font-semibold">Reserva cancelada</span>';
+      });
+    });
+  </script>
+
+
+</body></html>

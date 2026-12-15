@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PagedRows from '@/components/PagedRows.vue'
 import { computed, ref, watch } from 'vue'
 import { CheckSquare, Loader2, Route as RouteIcon, Search, Square, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -160,36 +161,38 @@ async function handleAdopt() {
         </div>
 
         <!-- Routes List -->
-        <div v-else class="space-y-2 max-h-64 overflow-y-auto pr-1">
-          <div
-            v-for="r in filteredAvailableRoutes"
-            :key="r.id"
-            class="flex items-center justify-between p-3 rounded-xl border transition-colors cursor-pointer select-none"
-            :class="
-              selectedRouteIds.includes(r.id)
-                ? 'border-primary/40 bg-primary/5'
-                : 'border-border bg-card hover:bg-muted/30'
-            "
-            @click="toggleSelection(r.id)"
-          >
-            <div class="flex items-center gap-3">
-              <button
-                type="button"
-                class="text-primary cursor-pointer shrink-0"
-                :aria-label="r.name"
-              >
-                <CheckSquare v-if="selectedRouteIds.includes(r.id)" class="w-4 h-4 text-primary" />
-                <Square v-else class="w-4 h-4 text-muted-foreground" />
-              </button>
-              <div>
-                <p class="font-semibold text-sm text-foreground">{{ r.name }}</p>
-                <p class="text-xs text-muted-foreground font-mono">
-                  {{ r.distance_km }} km • {{ r.estimated_time_minutes }} min
-                </p>
+        <PagedRows v-else :items="filteredAvailableRoutes" v-slot="{ rows }">
+          <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <div
+              v-for="r in rows"
+              :key="r.id"
+              class="flex items-center justify-between p-3 rounded-xl border transition-colors cursor-pointer select-none"
+              :class="
+                selectedRouteIds.includes(r.id)
+                  ? 'border-primary/40 bg-primary/5'
+                  : 'border-border bg-card hover:bg-muted/30'
+              "
+              @click="toggleSelection(r.id)"
+            >
+              <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  class="text-primary cursor-pointer shrink-0"
+                  :aria-label="r.name"
+                >
+                  <CheckSquare v-if="selectedRouteIds.includes(r.id)" class="w-4 h-4 text-primary" />
+                  <Square v-else class="w-4 h-4 text-muted-foreground" />
+                </button>
+                <div>
+                  <p class="font-semibold text-sm text-foreground">{{ r.name }}</p>
+                  <p class="text-xs text-muted-foreground font-mono">
+                    {{ r.distance_km }} km • {{ r.estimated_time_minutes }} min
+                  </p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </PagedRows>
       </div>
 
       <!-- Modal Footer -->

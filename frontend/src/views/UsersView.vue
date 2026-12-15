@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import TablePagination from '@/components/TablePagination.vue'
 import { onMounted, ref } from 'vue'
 import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
   Search,
   SlidersHorizontal,
@@ -151,6 +150,11 @@ async function handleConfirmStatusChange() {
   if (success) {
     closeStatusModal()
   }
+}
+function changePage(page: number, size: number) {
+  usersStore.size = size
+  usersStore.page = page
+  void usersStore.fetchUsers()
 }
 </script>
 
@@ -361,38 +365,8 @@ async function handleConfirmStatusChange() {
         </table>
       </div>
 
-      <!-- Pagination Footer -->
-      <div class="border-t border-border px-4 sm:px-6 py-3 flex items-center justify-between text-xs text-muted-foreground bg-muted/20">
-        <div>
-          Mostrando página <span class="font-semibold text-foreground">{{ usersStore.page }}</span> de
-          <span class="font-semibold text-foreground">{{ usersStore.pages || 1 }}</span>
-          ({{ usersStore.total }} usuario{{ usersStore.total === 1 ? '' : 's' }} en total)
-        </div>
-
-        <div class="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            class="rounded-xl h-8 px-2.5 cursor-pointer"
-            :disabled="usersStore.page <= 1 || usersStore.isLoading"
-            @click="usersStore.setPage(usersStore.page - 1)"
-          >
-            <ChevronLeft class="w-4 h-4" />
-            <span class="sr-only sm:not-sr-only sm:ml-1">Anterior</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            class="rounded-xl h-8 px-2.5 cursor-pointer"
-            :disabled="usersStore.page >= usersStore.pages || usersStore.isLoading"
-            @click="usersStore.setPage(usersStore.page + 1)"
-          >
-            <span class="sr-only sm:not-sr-only sm:mr-1">Siguiente</span>
-            <ChevronRight class="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
+      <TablePagination :total="usersStore.total" :page="usersStore.page" :size="usersStore.size"
+        :loading="usersStore.isLoading" @change="changePage" />
     </div>
 
     <!-- Modal: Asignación de Roles -->
