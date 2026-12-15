@@ -5,7 +5,6 @@ import LoginView from '@/views/LoginView.vue'
 import RegisterView from '@/views/RegisterView.vue'
 import DashboardLayout from '@/views/DashboardLayout.vue'
 import DashboardHomeView from '@/views/DashboardHomeView.vue'
-import ModulePlaceholderView from '@/views/ModulePlaceholderView.vue'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -157,7 +156,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'reservas',
         name: 'reservas',
-        component: ModulePlaceholderView,
+        component: () => import('@/views/ReservasView.vue'),
         meta: {
           title: 'Reservas - BoletoYa',
           description: 'Consulta, reserva de asientos y confirmación de boletos.',

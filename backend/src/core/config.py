@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +14,8 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     FRONTEND_URL: str = "http://localhost:5173"
+
+    SEED_USER_PASSWORD: SecretStr | None = None
 
     # Password recovery
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30

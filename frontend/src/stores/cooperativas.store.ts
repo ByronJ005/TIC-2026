@@ -14,7 +14,7 @@ export const useCooperativasStore = defineStore('cooperativas', () => {
   const cooperativas = ref<Cooperativa[]>([])
   const total = ref(0)
   const page = ref(1)
-  const size = ref(12) // good for 3 or 4 cards per row
+  const size = ref(10)
   const totalPages = ref(0)
   const searchQuery = ref('')
   const statusFilter = ref<boolean | undefined>(undefined)
@@ -38,7 +38,9 @@ export const useCooperativasStore = defineStore('cooperativas', () => {
     successMessage.value = null
   }
 
+  let requestId = 0
   async function fetchCooperativas(): Promise<CooperativaPaginationResponse | null> {
+    const id = ++requestId
     isLoading.value = true
     error.value = null
     try {
@@ -48,12 +50,18 @@ export const useCooperativasStore = defineStore('cooperativas', () => {
         search: searchQuery.value,
         is_active: statusFilter.value,
       })
+      if (id !== requestId) return null
+      if (response.page > Math.max(1, response.total_pages)) {
+        page.value = Math.max(1, response.total_pages)
+        return fetchCooperativas()
+      }
       cooperativas.value = response.items
       total.value = response.total
       totalPages.value = response.total_pages
       page.value = response.page
       return response
     } catch (err: unknown) {
+      if (id !== requestId) return null
       const apiErr = err as { message?: string }
       error.value = apiErr.message || 'Error al cargar las cooperativas'
       cooperativas.value = []
@@ -61,7 +69,7 @@ export const useCooperativasStore = defineStore('cooperativas', () => {
       totalPages.value = 0
       return null
     } finally {
-      isLoading.value = false
+      if (id === requestId) isLoading.value = false
     }
   }
 

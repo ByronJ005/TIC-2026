@@ -20,7 +20,9 @@ export const useUsersStore = defineStore('users', () => {
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
+  let requestId = 0
   async function fetchUsers(): Promise<UserPaginationResponse | null> {
+    const id = ++requestId
     isLoading.value = true
     error.value = null
     try {
@@ -30,12 +32,18 @@ export const useUsersStore = defineStore('users', () => {
         search: searchQuery.value,
         include_inactive: includeInactive.value,
       })
+      if (id !== requestId) return null
+      if (response.page > Math.max(1, response.pages)) {
+        page.value = Math.max(1, response.pages)
+        return fetchUsers()
+      }
       users.value = response.items
       total.value = response.total
       pages.value = response.pages
       page.value = response.page
       return response
     } catch (err: unknown) {
+      if (id !== requestId) return null
       const apiErr = err as { message?: string }
       error.value = apiErr.message || 'Error al cargar la lista de usuarios'
       users.value = []
@@ -43,7 +51,7 @@ export const useUsersStore = defineStore('users', () => {
       pages.value = 0
       return null
     } finally {
-      isLoading.value = false
+      if (id === requestId) isLoading.value = false
     }
   }
 

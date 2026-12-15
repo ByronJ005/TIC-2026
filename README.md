@@ -1,6 +1,6 @@
 # BoletoYa
 
-Aplicación de gestión de cooperativas, usuarios, localidades y rutas de transporte. Frontend con Vue 3, TypeScript y Pinia; backend con FastAPI, SQLAlchemy y PostgreSQL.
+Aplicación de gestión de cooperativas, usuarios, localidades, rutas de transporte y reservas de boletos de viaje para las cooperativas del Terminal de Loja. Frontend con Vue 3, TypeScript y Pinia; backend con FastAPI, SQLAlchemy y PostgreSQL.
 
 ## 1. Requisitos
 
@@ -72,20 +72,25 @@ npm ci
 
 La API predeterminada es `http://localhost:8000/api/v1`. Para cambiarla, defina `VITE_API_URL` en `frontend/.env.local`.
 
-## 5. Inicializar datos
+## 5. Inicializar los datos locales
 
-| Archivo | Contenido |
-| --- | --- |
-| [backend/data/seed_users.py](backend/data/seed_users.py) | Crea o actualiza usuarios y roles de prueba. |
-| [backend/data/seed_localities.py](backend/data/seed_localities.py) | Carga las localidades faltantes. |
-| [backend/data/localities_loja.json](backend/data/localities_loja.json) | Catálogo de 123 localidades, sin El Cisne. |
+### Obligatorio en una base nueva
 
-Desde `backend`, con el entorno virtual activo y las migraciones aplicadas:
+Vuelva a la terminal de `backend`, con el entorno virtual activo y las migraciones aplicadas. Ejecute ambos comandos en orden.
 
 ```powershell
-python -m data.seed_users
 python -m data.seed_localities
+python -m data.seed_users
 ```
+
+1. [Localidades](backend/data/seed_localities.py) carga las 123 localidades iniciales.
+2. [Usuarios](backend/data/seed_users.py) crea las siete cuentas base, incluido el administrador general. Si no definió `SEED_USER_PASSWORD` en `backend/.env`, el comando le pedirá una contraseña para las cuentas nuevas.
+
+**Para completar las 10 cuentas**, inicie la aplicación como indica el paso 6. Ingrese con el correo del administrador general de [BASE_USERS](backend/data/catalogs/users.py) y la contraseña elegida. Registre las [tres cooperativas requeridas](backend/data/README.md#completar-los-10-usuarios) y vuelva a ejecutar `python -m data.seed_users`. Las cuentas existentes conservan sus credenciales.
+
+### Opcional para pruebas
+
+La [guía de datos locales](backend/data/README.md) explica cómo generar rutas y turnos de ejemplo y cómo verificar los datos en modo de solo lectura. Puede iniciar la aplicación sin cargar esa muestra.
 
 ## 6. Ejecutar la aplicación
 

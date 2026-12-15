@@ -138,6 +138,27 @@ def calculate_adjusted_price(current_price: Decimal, percentage: Decimal) -> Tup
     return display_calc, new_price
 
 
+def compute_effective_trip_price(
+    base_price: Optional[Any],
+    surcharge_percentage: Optional[Any] = None,
+) -> Optional[Decimal]:
+    """
+    Computes the public effective trip price from route base price and optional
+    trip surcharge percentage, rounding upward to the nearest $0.05 multiple.
+    Returns None when the route has no configured base price.
+    """
+    if base_price is None:
+        return None
+    base = to_decimal(base_price, ERROR_PRICE_INVALID_NUMBER)
+    if surcharge_percentage is None:
+        return base.quantize(CENT_QUANT)
+    pct = to_decimal(surcharge_percentage, ERROR_FARE_SURCHARGE_OUT_OF_RANGE)
+    if pct == Decimal("0"):
+        return base.quantize(CENT_QUANT)
+    raw = (base * (Decimal("100") + pct)) / Decimal("100")
+    return round_up_to_step(raw)
+
+
 def validate_adjustment_percentage(value: Any) -> Decimal:
     """Validates positive bulk adjustment percentage in [1, +200], up to 2 decimals."""
     dec = to_decimal(value, ERROR_ADJUSTMENT_PERCENTAGE_INVALID)

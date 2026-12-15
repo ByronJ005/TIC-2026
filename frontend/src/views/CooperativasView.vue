@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import TablePagination from '@/components/TablePagination.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   AlertCircle,
   Building2,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   LayoutGrid,
   Loader2,
   Plus,
@@ -109,6 +108,11 @@ async function handleFormSubmit(payload: {
     isFormDialogOpen.value = false
     selectedCoopForEdit.value = null
   }
+}
+function changePage(page: number, size: number) {
+  store.size = size
+  store.page = page
+  void store.fetchCooperativas()
 }
 </script>
 
@@ -271,32 +275,8 @@ async function handleFormSubmit(payload: {
         />
       </div>
 
-      <!-- Pagination -->
-      <div v-if="store.totalPages > 1" class="mt-6 flex items-center justify-between border-t border-border pt-4">
-        <p class="text-xs text-muted-foreground">
-          Página {{ store.page }} de {{ store.totalPages }} (Total: {{ store.total }} cooperativas)
-        </p>
-        <div class="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            :disabled="store.page <= 1"
-            @click="store.page--; store.fetchCooperativas()"
-          >
-            <ChevronLeft class="h-4 w-4 mr-1" />
-            Anterior
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            :disabled="store.page >= store.totalPages"
-            @click="store.page++; store.fetchCooperativas()"
-          >
-            Siguiente
-            <ChevronRight class="h-4 w-4 ml-1" />
-          </Button>
-        </div>
-      </div>
+      <TablePagination :total="store.total" :page="store.page" :size="store.size"
+        :loading="store.isLoading" @change="changePage" />
     </div>
 
     <!-- Create / Edit Dialog -->

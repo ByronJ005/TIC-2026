@@ -81,11 +81,18 @@ class RouteRepository:
         is_active: Optional[bool] = None,
         offset: int = 0,
         limit: int = 10,
+        search: Optional[str] = None,
     ) -> Tuple[List[Route], int]:
         q = self.db.query(Route).options(
             joinedload(Route.origin),
             joinedload(Route.destination),
         ).filter(Route.cooperativa_id.is_(None))
+
+        if search and search.strip():
+            # Acepta tanto "Loja - Ambato" como "Loja-Ambato".
+            normalized = " ".join(search.replace("-", " ").split())
+            name = func.replace(Route.name, " - ", " ")
+            q = q.filter(name.icontains(normalized, autoescape=True))
 
         if origin_id is not None:
             q = q.filter(Route.origin_id == origin_id)

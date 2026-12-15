@@ -49,6 +49,7 @@ def list_general_routes(
     origin_id: Optional[int] = Query(None, description="Filtrar por localidad de origen"),
     destination_id: Optional[int] = Query(None, description="Filtrar por localidad de destino"),
     is_active: Optional[bool] = Query(None, description="Filtrar por estado activo/inactivo"),
+    search: Optional[str] = Query(None, max_length=200),
     page: int = Query(1, ge=1, description="Número de página"),
     size: int = Query(10, ge=1, le=100, description="Cantidad por página"),
     current_user: User = Depends(require_role("ADMIN_GENERAL")),
@@ -58,6 +59,7 @@ def list_general_routes(
         origin_id=origin_id,
         destination_id=destination_id,
         is_active=is_active,
+        search=search,
         page=page,
         size=size,
     )

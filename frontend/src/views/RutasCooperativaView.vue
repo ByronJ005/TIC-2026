@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PagedRows from '@/components/PagedRows.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   AlertCircle,
@@ -278,113 +279,115 @@ async function confirmToggleSpecificStatus() {
       </div>
 
       <!-- Adopted Routes Table -->
-      <div class="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
-        <table class="w-full text-left text-sm text-foreground">
-          <thead class="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
-            <tr>
-              <th scope="col" class="px-5 py-3.5">Ruta General</th>
-              <th scope="col" class="px-5 py-3.5">Trayecto</th>
-              <th scope="col" class="px-5 py-3.5">Distancia / Tiempo</th>
-              <th scope="col" class="px-5 py-3.5">Catálogo General</th>
-              <th scope="col" class="px-5 py-3.5">Operación Propia</th>
-              <th scope="col" class="px-5 py-3.5 text-right">Detalle</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr
-              v-for="ag in rutasStore.adoptedRoutes"
-              :key="ag.id"
-              class="transition-colors hover:bg-muted/20"
-              :class="{ 'opacity-70 bg-muted/10': !ag.is_active || !ag.route.is_active }"
-            >
-              <!-- Name -->
-              <td class="px-5 py-4 font-semibold text-foreground">
-                <span class="truncate max-w-xs">{{ ag.route.name }}</span>
-              </td>
+      <PagedRows :items="rutasStore.adoptedRoutes" v-slot="{ rows }">
+        <div class="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
+          <table class="w-full text-left text-sm text-foreground">
+            <thead class="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
+              <tr>
+                <th scope="col" class="px-5 py-3.5">Ruta General</th>
+                <th scope="col" class="px-5 py-3.5">Trayecto</th>
+                <th scope="col" class="px-5 py-3.5">Distancia / Tiempo</th>
+                <th scope="col" class="px-5 py-3.5">Catálogo General</th>
+                <th scope="col" class="px-5 py-3.5">Operación Propia</th>
+                <th scope="col" class="px-5 py-3.5 text-right">Detalle</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr
+                v-for="ag in rows"
+                :key="ag.id"
+                class="transition-colors hover:bg-muted/20"
+                :class="{ 'opacity-70 bg-muted/10': !ag.is_active || !ag.route.is_active }"
+              >
+                <!-- Name -->
+                <td class="px-5 py-4 font-semibold text-foreground">
+                  <span class="truncate max-w-xs">{{ ag.route.name }}</span>
+                </td>
 
-              <!-- Origin -> Dest -->
-              <td class="px-5 py-4 text-xs">
-                <div class="flex items-center gap-1.5 font-medium">
-                  <span>{{ ag.route.origin_name }}</span>
-                  <span class="text-muted-foreground">→</span>
-                  <span>{{ ag.route.destination_name }}</span>
-                </div>
-              </td>
+                <!-- Origin -> Dest -->
+                <td class="px-5 py-4 text-xs">
+                  <div class="flex items-center gap-1.5 font-medium">
+                    <span>{{ ag.route.origin_name }}</span>
+                    <span class="text-muted-foreground">→</span>
+                    <span>{{ ag.route.destination_name }}</span>
+                  </div>
+                </td>
 
-              <!-- Distance / Time -->
-              <td class="px-5 py-4 text-xs font-mono text-muted-foreground">
-                <div>{{ ag.route.distance_km }} km</div>
-                <div class="text-[11px]">{{ formatTime(ag.route.estimated_time_minutes) }}</div>
-              </td>
+                <!-- Distance / Time -->
+                <td class="px-5 py-4 text-xs font-mono text-muted-foreground">
+                  <div>{{ ag.route.distance_km }} km</div>
+                  <div class="text-[11px]">{{ formatTime(ag.route.estimated_time_minutes) }}</div>
+                </td>
 
-              <!-- General Route Status -->
-              <td class="px-5 py-4">
-                <span
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
-                  :class="
-                    ag.route.is_active
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                      : 'bg-destructive/10 text-destructive border border-destructive/20'
-                  "
-                >
-                  {{ ag.route.is_active ? (ag.route.is_suspended ? 'Suspendida' : 'Activa') : 'Inactiva en catálogo' }}
-                </span>
-              </td>
-
-              <!-- Switch Activa/Inactiva (CP-91) -->
-              <td class="px-5 py-4">
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    :class="[
-                      ag.is_active && ag.route.is_active ? 'bg-primary' : 'bg-muted',
-                      !ag.route.is_active ? 'opacity-50 cursor-not-allowed' : '',
-                    ]"
-                    :disabled="!ag.route.is_active"
-                    :title="
-                      !ag.route.is_active
-                        ? 'No se puede activar mientras la ruta general esté inactiva en el catálogo'
-                        : ag.is_active
-                          ? 'Desactivar operación de ruta'
-                          : 'Activar operación de ruta'
+                <!-- General Route Status -->
+                <td class="px-5 py-4">
+                  <span
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
+                    :class="
+                      ag.route.is_active
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                        : 'bg-destructive/10 text-destructive border border-destructive/20'
                     "
-                    data-test="toggle-adopted-switch"
-                    @click="handleToggleAdoptedStatus(ag.id, ag.is_active, ag.route.name)"
                   >
-                    <span
-                      class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out"
-                      :class="ag.is_active && ag.route.is_active ? 'translate-x-5' : 'translate-x-0'"
-                    />
-                  </button>
-                  <span class="text-xs font-medium" :class="ag.is_active ? 'text-foreground' : 'text-muted-foreground'">
-                    {{ ag.is_active ? 'Operando' : 'Pausada' }}
+                    {{ ag.route.is_active ? (ag.route.is_suspended ? 'Suspendida' : 'Activa') : 'Inactiva en catálogo' }}
                   </span>
-                </div>
-              </td>
+                </td>
 
-              <!-- Detail Action -->
-              <td class="px-5 py-4 text-right">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-                  title="Ver detalle"
-                  @click="openDetailDialog(ag.route_id)"
-                >
-                  <Eye class="w-4 h-4" />
-                </Button>
-              </td>
-            </tr>
+                <!-- Switch Activa/Inactiva (CP-91) -->
+                <td class="px-5 py-4">
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      :class="[
+                        ag.is_active && ag.route.is_active ? 'bg-primary' : 'bg-muted',
+                        !ag.route.is_active ? 'opacity-50 cursor-not-allowed' : '',
+                      ]"
+                      :disabled="!ag.route.is_active"
+                      :title="
+                        !ag.route.is_active
+                          ? 'No se puede activar mientras la ruta general esté inactiva en el catálogo'
+                          : ag.is_active
+                            ? 'Desactivar operación de ruta'
+                            : 'Activar operación de ruta'
+                      "
+                      data-test="toggle-adopted-switch"
+                      @click="handleToggleAdoptedStatus(ag.id, ag.is_active, ag.route.name)"
+                    >
+                      <span
+                        class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out"
+                        :class="ag.is_active && ag.route.is_active ? 'translate-x-5' : 'translate-x-0'"
+                      />
+                    </button>
+                    <span class="text-xs font-medium" :class="ag.is_active ? 'text-foreground' : 'text-muted-foreground'">
+                      {{ ag.is_active ? 'Operando' : 'Pausada' }}
+                    </span>
+                  </div>
+                </td>
 
-            <tr v-if="rutasStore.adoptedRoutes.length === 0">
-              <td colspan="6" class="px-5 py-8 text-center text-sm text-muted-foreground">
-                No ha adoptado ninguna ruta general. Haga clic en "Agregar ruta general" para incorporar rutas a su catálogo.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                <!-- Detail Action -->
+                <td class="px-5 py-4 text-right">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                    title="Ver detalle"
+                    @click="openDetailDialog(ag.route_id)"
+                  >
+                    <Eye class="w-4 h-4" />
+                  </Button>
+                </td>
+              </tr>
+
+              <tr v-if="rutasStore.adoptedRoutes.length === 0">
+                <td colspan="6" class="px-5 py-8 text-center text-sm text-muted-foreground">
+                  No ha adoptado ninguna ruta general. Haga clic en "Agregar ruta general" para incorporar rutas a su catálogo.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </PagedRows>
     </section>
 
     <!-- SECTION 2: Cooperative Specific Routes (Mis Rutas) -->
@@ -411,118 +414,120 @@ async function confirmToggleSpecificStatus() {
       </div>
 
       <!-- Specific Routes Table -->
-      <div class="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
-        <table class="w-full text-left text-sm text-foreground">
-          <thead class="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
-            <tr>
-              <th scope="col" class="px-5 py-3.5">Ruta</th>
-              <th scope="col" class="px-5 py-3.5">Trayecto</th>
-              <th scope="col" class="px-5 py-3.5">Distancia / Tiempo</th>
-              <th scope="col" class="px-5 py-3.5">Estado</th>
-              <th scope="col" class="px-5 py-3.5 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr
-              v-for="sr in rutasStore.specificRoutes"
-              :key="sr.id"
-              class="transition-colors hover:bg-muted/20"
-              :class="{ 'opacity-70 bg-muted/10': !sr.is_active }"
-            >
-              <!-- Name -->
-              <td class="px-5 py-4 font-semibold text-foreground">
-                <span class="truncate max-w-xs">{{ sr.name }}</span>
-              </td>
+      <PagedRows :items="rutasStore.specificRoutes" v-slot="{ rows }">
+        <div class="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
+          <table class="w-full text-left text-sm text-foreground">
+            <thead class="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
+              <tr>
+                <th scope="col" class="px-5 py-3.5">Ruta</th>
+                <th scope="col" class="px-5 py-3.5">Trayecto</th>
+                <th scope="col" class="px-5 py-3.5">Distancia / Tiempo</th>
+                <th scope="col" class="px-5 py-3.5">Estado</th>
+                <th scope="col" class="px-5 py-3.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr
+                v-for="sr in rows"
+                :key="sr.id"
+                class="transition-colors hover:bg-muted/20"
+                :class="{ 'opacity-70 bg-muted/10': !sr.is_active }"
+              >
+                <!-- Name -->
+                <td class="px-5 py-4 font-semibold text-foreground">
+                  <span class="truncate max-w-xs">{{ sr.name }}</span>
+                </td>
 
-              <!-- Origin -> Dest -->
-              <td class="px-5 py-4 text-xs">
-                <div class="flex items-center gap-1.5 font-medium">
-                  <span>{{ sr.origin_name }}</span>
-                  <span class="text-muted-foreground">→</span>
-                  <span>{{ sr.destination_name }}</span>
-                </div>
-              </td>
+                <!-- Origin -> Dest -->
+                <td class="px-5 py-4 text-xs">
+                  <div class="flex items-center gap-1.5 font-medium">
+                    <span>{{ sr.origin_name }}</span>
+                    <span class="text-muted-foreground">→</span>
+                    <span>{{ sr.destination_name }}</span>
+                  </div>
+                </td>
 
-              <!-- Distance / Time -->
-              <td class="px-5 py-4 text-xs font-mono text-muted-foreground">
-                <div>{{ sr.distance_km }} km</div>
-                <div class="text-[11px]">{{ formatTime(sr.estimated_time_minutes) }}</div>
-              </td>
+                <!-- Distance / Time -->
+                <td class="px-5 py-4 text-xs font-mono text-muted-foreground">
+                  <div>{{ sr.distance_km }} km</div>
+                  <div class="text-[11px]">{{ formatTime(sr.estimated_time_minutes) }}</div>
+                </td>
 
-              <!-- Status -->
-              <td class="px-5 py-4">
-                <span
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-                  :class="
-                    sr.is_active
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                      : 'bg-muted text-muted-foreground border border-border'
-                  "
-                >
-                  <Pause v-if="sr.is_suspended && sr.is_active" class="w-3 h-3" />
-                  <CheckCircle2 v-else-if="sr.is_active" class="w-3 h-3" />
-                  <XCircle v-else class="w-3 h-3" />
-                  {{ sr.is_active ? (sr.is_suspended ? 'Suspendida' : 'Activa') : 'Inactiva' }}
-                </span>
-              </td>
-
-              <!-- Actions -->
-              <td class="px-5 py-4 text-right">
-                <div class="flex items-center justify-end gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-                    title="Ver detalle"
-                    @click="openDetailDialog(sr.id)"
-                  >
-                    <Eye class="w-4 h-4" />
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-                    title="Editar ruta propia"
-                    data-test="edit-specific-route-btn"
-                    @click="openEditSpecificRoute(sr)"
-                  >
-                    <Pencil class="w-4 h-4" />
-                  </Button>
-
-                  <Button v-if="sr.is_active || sr.is_suspended" variant="ghost" size="icon"
-                    :title="sr.is_suspended ? 'Levantar suspensión' : 'Suspender ruta'"
-                    :aria-label="sr.is_suspended ? 'Levantar suspensión' : 'Suspender ruta'" @click="routeForSuspension = sr">
-                    <Play v-if="sr.is_suspended" class="size-4" />
-                    <Pause v-else class="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    class="h-8 w-8 rounded-lg cursor-pointer"
+                <!-- Status -->
+                <td class="px-5 py-4">
+                  <span
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
                     :class="
                       sr.is_active
-                        ? 'text-muted-foreground hover:text-destructive hover:bg-destructive/10'
-                        : 'text-emerald-600 hover:bg-emerald-500/10'
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                        : 'bg-muted text-muted-foreground border border-border'
                     "
-                    :title="sr.is_active ? 'Desactivar ruta propia' : 'Activar ruta propia'"
-                    data-test="toggle-specific-status-btn"
-                    @click="handleToggleSpecificStatusClick(sr)"
                   >
-                    <Power class="w-4 h-4" />
-                  </Button>
-                </div>
-              </td>
-            </tr>
+                    <Pause v-if="sr.is_suspended && sr.is_active" class="w-3 h-3" />
+                    <CheckCircle2 v-else-if="sr.is_active" class="w-3 h-3" />
+                    <XCircle v-else class="w-3 h-3" />
+                    {{ sr.is_active ? (sr.is_suspended ? 'Suspendida' : 'Activa') : 'Inactiva' }}
+                  </span>
+                </td>
 
-            <tr v-if="rutasStore.specificRoutes.length === 0">
-              <td colspan="5" class="px-5 py-8 text-center text-sm text-muted-foreground">
-                No tiene rutas específicas creadas. Haga clic en "Nueva ruta propia" para registrar una.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                <!-- Actions -->
+                <td class="px-5 py-4 text-right">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                      title="Ver detalle"
+                      @click="openDetailDialog(sr.id)"
+                    >
+                      <Eye class="w-4 h-4" />
+                    </Button>
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                      title="Editar ruta propia"
+                      data-test="edit-specific-route-btn"
+                      @click="openEditSpecificRoute(sr)"
+                    >
+                      <Pencil class="w-4 h-4" />
+                    </Button>
+
+                    <Button v-if="sr.is_active || sr.is_suspended" variant="ghost" size="icon"
+                      :title="sr.is_suspended ? 'Levantar suspensión' : 'Suspender ruta'"
+                      :aria-label="sr.is_suspended ? 'Levantar suspensión' : 'Suspender ruta'" @click="routeForSuspension = sr">
+                      <Play v-if="sr.is_suspended" class="size-4" />
+                      <Pause v-else class="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-8 w-8 rounded-lg cursor-pointer"
+                      :class="
+                        sr.is_active
+                          ? 'text-muted-foreground hover:text-destructive hover:bg-destructive/10'
+                          : 'text-emerald-600 hover:bg-emerald-500/10'
+                      "
+                      :title="sr.is_active ? 'Desactivar ruta propia' : 'Activar ruta propia'"
+                      data-test="toggle-specific-status-btn"
+                      @click="handleToggleSpecificStatusClick(sr)"
+                    >
+                      <Power class="w-4 h-4" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr v-if="rutasStore.specificRoutes.length === 0">
+                <td colspan="5" class="px-5 py-8 text-center text-sm text-muted-foreground">
+                  No tiene rutas específicas creadas. Haga clic en "Nueva ruta propia" para registrar una.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </PagedRows>
     </section>
 
     <!-- Dialogs -->

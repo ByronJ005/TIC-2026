@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from src.api.v1.auth_router import router as auth_router
 from src.api.v1.buses_router import router as buses_router
+from src.api.v1.catalogo_router import router as catalogo_router
 from src.api.v1.cooperativas_router import router as cooperativas_router
 from src.api.v1.frecuencias_router import router as frecuencias_router
 from src.api.v1.localidades_router import router as localidades_router
@@ -111,6 +112,7 @@ app.include_router(parametros_router, prefix="/api/v1")
 app.include_router(buses_router, prefix="/api/v1")
 app.include_router(frecuencias_router, prefix="/api/v1")
 app.include_router(turnos_router, prefix="/api/v1")
+app.include_router(catalogo_router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health", tags=["Salud"])

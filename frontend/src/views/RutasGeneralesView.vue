@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import PagedRows from '@/components/PagedRows.vue'
+import TablePagination from '@/components/TablePagination.vue'
+import { onMounted, ref, watch } from 'vue'
 import {
   Building2,
   CheckCircle2,
@@ -48,33 +50,29 @@ onMounted(async () => {
 
 async function loadData() {
   await Promise.all([
-    store.fetchGeneralRoutes(),
+    requestPage(store.generalRoutesPage, store.generalRoutesSize),
     store.fetchSpecificRoutesSupervision(),
   ])
 }
 
-const filteredGeneralRoutes = computed(() => {
-  let list = store.generalRoutes
+function requestPage(page: number, size: number) {
+  return store.fetchGeneralRoutes({
+    page,
+    size,
+    search: searchQuery.value.trim(),
+    is_active: statusFilter.value === 'all' ? undefined : statusFilter.value === 'active',
+  })
+}
 
-  // Filter by status
-  if (statusFilter.value === 'active') {
-    list = list.filter((r) => r.is_active)
-  } else if (statusFilter.value === 'inactive') {
-    list = list.filter((r) => !r.is_active)
-  }
+function changePage(page: number, size: number) {
+  // El store muestra el error. El guardado gestiona aparte los fallos de recarga.
+  return requestPage(page, size).catch(() => undefined)
+}
 
-  // Filter by query (CP-83)
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.trim().toLowerCase()
-    list = list.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) ||
-        (r.origin_name && r.origin_name.toLowerCase().includes(q)) ||
-        (r.destination_name && r.destination_name.toLowerCase().includes(q)),
-    )
-  }
-
-  return list
+watch([searchQuery, statusFilter], (_, previous, onCleanup) => {
+  const timer = setTimeout(() => changePage(1, store.generalRoutesSize),
+    previous[1] === statusFilter.value ? 250 : 0)
+  onCleanup(() => clearTimeout(timer))
 })
 
 function openCreateDialog() {
@@ -219,7 +217,7 @@ function toggleCoopAccordion(coopId: number) {
       <div class="relative flex-1">
         <Search class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
         <input
-          v-model="searchQuery"
+          v-model="searchQuery" maxlength="200"
           type="text"
           placeholder="Filtrar por nombre, origen o destino..."
           class="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
@@ -249,18 +247,20 @@ function toggleCoopAccordion(coopId: number) {
           Rutas Generales del Sistema
         </h2>
         <span class="text-xs font-mono text-muted-foreground">
-          {{ filteredGeneralRoutes.length }} ruta(s)
+          {{ store.generalRoutesTotal }} ruta(s)
         </span>
       </div>
 
       <GeneralRoutesTable
-        :routes="filteredGeneralRoutes"
+        :routes="store.generalRoutes"
         :is-loading="store.isLoading"
         @view="openDetailDialog"
         @edit="openEditDialog"
         @toggle-status="handleToggleStatusClick"
         @suspension="routeForSuspension = $event"
       />
+      <TablePagination :total="store.generalRoutesTotal" :page="store.generalRoutesPage"
+        :size="store.generalRoutesSize" :loading="store.isLoading" @change="changePage" />
     </section>
 
     <!-- Supervised Specific Routes Section (CP-84) -->
@@ -313,51 +313,53 @@ function toggleCoopAccordion(coopId: number) {
           </button>
 
           <!-- Group Routes Table (shown when expanded) -->
-          <div v-if="expandedCoops[group.cooperativa_id]" class="border-t border-border overflow-x-auto">
-            <table class="w-full text-left text-xs text-foreground">
-              <thead class="bg-muted/30 text-muted-foreground uppercase font-semibold">
-                <tr>
-                  <th class="px-4 py-2.5">Ruta</th>
-                  <th class="px-4 py-2.5">Origen → Destino</th>
-                  <th class="px-4 py-2.5">Distancia</th>
-                  <th class="px-4 py-2.5">Tiempo est.</th>
-                  <th class="px-4 py-2.5">Estado</th>
-                  <th class="px-4 py-2.5 text-right">Detalle</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-border">
-                <tr v-for="sr in group.routes" :key="sr.id" class="hover:bg-muted/10">
-                  <td class="px-4 py-3 font-semibold">{{ sr.name }}</td>
-                  <td class="px-4 py-3">{{ sr.origin_name }} → {{ sr.destination_name }}</td>
-                  <td class="px-4 py-3 font-mono">{{ sr.distance_km }} km</td>
-                  <td class="px-4 py-3 font-mono">{{ sr.estimated_time_minutes }} min</td>
-                  <td class="px-4 py-3">
-                    <span
-                      class="px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                      :class="
-                        sr.is_active
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                          : 'bg-muted text-muted-foreground border border-border'
-                      "
-                    >
-                      {{ sr.is_active ? 'Activa' : 'Inactiva' }}
-                    </span>
-                  </td>
-                  <td class="px-4 py-3 text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      class="h-7 w-7 rounded-lg cursor-pointer"
-                      title="Ver detalle de ruta específica"
-                      @click="openDetailDialog(sr)"
-                    >
-                      <Eye class="w-3.5 h-3.5" />
-                    </Button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <PagedRows v-if="expandedCoops[group.cooperativa_id]" :items="group.routes" v-slot="{ rows }">
+            <div class="border-t border-border overflow-x-auto">
+              <table class="w-full text-left text-xs text-foreground">
+                <thead class="bg-muted/30 text-muted-foreground uppercase font-semibold">
+                  <tr>
+                    <th class="px-4 py-2.5">Ruta</th>
+                    <th class="px-4 py-2.5">Origen → Destino</th>
+                    <th class="px-4 py-2.5">Distancia</th>
+                    <th class="px-4 py-2.5">Tiempo est.</th>
+                    <th class="px-4 py-2.5">Estado</th>
+                    <th class="px-4 py-2.5 text-right">Detalle</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  <tr v-for="sr in rows" :key="sr.id" class="hover:bg-muted/10">
+                    <td class="px-4 py-3 font-semibold">{{ sr.name }}</td>
+                    <td class="px-4 py-3">{{ sr.origin_name }} → {{ sr.destination_name }}</td>
+                    <td class="px-4 py-3 font-mono">{{ sr.distance_km }} km</td>
+                    <td class="px-4 py-3 font-mono">{{ sr.estimated_time_minutes }} min</td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                        :class="
+                          sr.is_active
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                            : 'bg-muted text-muted-foreground border border-border'
+                        "
+                      >
+                        {{ sr.is_active ? 'Activa' : 'Inactiva' }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        class="h-7 w-7 rounded-lg cursor-pointer"
+                        title="Ver detalle de ruta específica"
+                        @click="openDetailDialog(sr)"
+                      >
+                        <Eye class="w-3.5 h-3.5" />
+                      </Button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </PagedRows>
         </div>
       </div>
     </section>

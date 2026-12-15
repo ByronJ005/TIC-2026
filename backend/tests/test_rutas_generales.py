@@ -466,3 +466,27 @@ def test_general_route_automatic_return_creation_stops_skip_and_independence(
         san_pedro.id,
         catamayo.id,
     ]
+
+
+def test_search_general_routes_before_pagination(client, db_session, admin_gen_token):
+    loja = make_locality(db_session, "Loja")
+    ambato = make_locality(db_session, "Ambato")
+    for index in range(51):
+        origin, destination = (loja, ambato) if index == 0 else (ambato, loja)
+        db_session.add(Route(origin_id=origin.id, destination_id=destination.id,
+                             name=f"{origin.name} - {destination.name} {index}",
+                             distance_km=500 + index, estimated_time_minutes=570,
+                             is_active=index != 1))
+    db_session.commit()
+    headers = {"Authorization": admin_gen_token}
+    url = "/api/v1/rutas-generales"
+    for size in [10, 25, 50]:
+        response = client.get(url, params={"size": size}, headers=headers).json()
+        assert response["total"] == 51
+        assert len(response["items"]) == size
+        assert all(item["origin_id"] == ambato.id for item in response["items"])
+    result = client.get(url, params={"search": "loja-AMBATO"}, headers=headers).json()
+    assert result["total"] == 1
+    assert result["items"][0]["origin_id"] == loja.id
+    inactive = client.get(url, params={"search": "Ambato", "is_active": False}, headers=headers)
+    assert inactive.json()["total"] == 1
