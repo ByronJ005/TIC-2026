@@ -17,6 +17,7 @@ from src.api.v1.parametros_router import router as parametros_router
 from src.api.v1.precios_cooperativa_router import router as precios_cooperativa_router
 from src.api.v1.precios_generales_router import router as precios_generales_router
 from src.api.v1.profile_router import router as profile_router
+from src.api.v1.reservas_router import router as reservas_router
 from src.api.v1.rutas_cooperativa_router import router as rutas_cooperativa_router
 from src.api.v1.rutas_generales_router import router as rutas_generales_router, shared_router as rutas_shared_router
 from src.api.v1.tarifas_cooperativa_router import router as tarifas_cooperativa_router
@@ -44,9 +45,25 @@ async def _run_periodic_trip_expiration(interval_seconds: float) -> None:
         await asyncio.sleep(interval_seconds)
 
 
+async def _run_periodic_reservation_expiration(interval_seconds: float) -> None:
+    from src.services.reservation_service import ReservationService
+
+    while True:
+        try:
+            db = SessionLocal()
+            try:
+                ReservationService(db).expire_overdue_reservations()
+            finally:
+                db.close()
+        except Exception as exc:  # pragma: no cover - background loop resilience
+            logger.warning("Error en tarea periódica de expiración de reservas: %s", exc)
+        await asyncio.sleep(interval_seconds)
+
+
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
     expiration_task = None
+    reservation_expiration_task = None
     if settings.TRIP_EXPIRATION_ENABLED:
         interval_sec = float(EXPIRACION_PENDIENTES_INTERVALO_MINUTOS * 60)
         expiration_task = asyncio.create_task(
@@ -55,6 +72,16 @@ async def lifespan(app_instance: FastAPI):
         app_instance.state.trip_expiration_task = expiration_task
     else:
         app_instance.state.trip_expiration_task = None
+
+    if settings.RESERVATION_EXPIRATION_ENABLED:
+        res_interval_sec = float(max(10, settings.RESERVATION_EXPIRATION_INTERVAL_SECONDS))
+        reservation_expiration_task = asyncio.create_task(
+            _run_periodic_reservation_expiration(res_interval_sec)
+        )
+        app_instance.state.reservation_expiration_task = reservation_expiration_task
+    else:
+        app_instance.state.reservation_expiration_task = None
+
     try:
         yield
     finally:
@@ -63,6 +90,11 @@ async def lifespan(app_instance: FastAPI):
             with suppress(asyncio.CancelledError):
                 await expiration_task
         app_instance.state.trip_expiration_task = None
+        if reservation_expiration_task is not None:
+            reservation_expiration_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await reservation_expiration_task
+        app_instance.state.reservation_expiration_task = None
 
 
 app = FastAPI(
@@ -113,6 +145,7 @@ app.include_router(buses_router, prefix="/api/v1")
 app.include_router(frecuencias_router, prefix="/api/v1")
 app.include_router(turnos_router, prefix="/api/v1")
 app.include_router(catalogo_router, prefix="/api/v1")
+app.include_router(reservas_router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health", tags=["Salud"])

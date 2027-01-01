@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useSeatMapStream } from '@/composables/useSeatMapStream'
 import { buildFloorDeckRows, type SeatDeckRow } from '@/lib/bus-validators'
 import type { PublicTripSeatItem } from '@/services/catalogo.service'
 import { useReservasStore } from '@/stores/reservas.store'
@@ -14,7 +15,26 @@ export interface PublicFloorDeckGroup {
 
 export function useSeatMapView() {
   const store = useReservasStore()
-  const { selectedTripForSeats, seatMap, isLoadingSeatMap, seatMapError } = storeToRefs(store)
+  const {
+    selectedTripForSeats,
+    seatMap,
+    isLoadingSeatMap,
+    seatMapError,
+    selectedSeatNumbers,
+    seatSelectionNotice,
+  } = storeToRefs(store)
+
+  const activeTripId = computed(() => selectedTripForSeats.value?.id ?? null)
+
+  const { isConnected: isStreamConnected } = useSeatMapStream(
+    activeTripId,
+    (updates) => {
+      store.applyLiveSeatUpdates(updates)
+    },
+    () => {
+      void store.refreshCurrentSeatMap()
+    },
+  )
 
   const floorDecks = computed<PublicFloorDeckGroup[]>(() => {
     if (!seatMap.value) return []
@@ -31,13 +51,26 @@ export function useSeatMapView() {
     })
   })
 
+  const canContinueToOccupants = computed(
+    () =>
+      selectedSeatNumbers.value.length > 0 &&
+      selectedTripForSeats.value?.effective_price !== null &&
+      selectedTripForSeats.value?.effective_price !== undefined,
+  )
+
   return {
     selectedTripForSeats,
     seatMap,
     floorDecks,
     isLoadingSeatMap,
     seatMapError,
+    selectedSeatNumbers,
+    seatSelectionNotice,
+    isStreamConnected,
+    canContinueToOccupants,
     openTripSeatMap: store.openTripSeatMap,
+    toggleSeatSelection: store.toggleSeatSelection,
+    goToOccupantsStep: store.goToOccupantsStep,
     backToDepartures: store.backToDepartures,
   }
 }

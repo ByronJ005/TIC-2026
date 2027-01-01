@@ -161,3 +161,88 @@ export function formatWeekdaysLabel(weekdays: number[]): string {
     .map((d) => WEEKDAY_SHORT_LABELS[d] ?? String(d))
     .join(', ')
 }
+
+export const MAX_SEATS_PER_RESERVATION = 6
+export const NO_SEAT_HOLD_NOTICE =
+  'Seleccionar no bloquea los asientos; la disponibilidad se verifica al registrar la reserva.'
+export const TERMINAL_FEE_EXCLUDED_NOTICE =
+  'El valor a pagar en ventanilla corresponde únicamente al pasaje y no incluye tasas de ingreso al andén de los terminales.'
+export const DOCUMENTATION_REQUIRED_NOTICE =
+  'Esta tarifa requiere presentar documentación de respaldo vigente en ventanilla al momento de confirmar y pagar el boleto.'
+
+export const RESERVATION_STATUS_LABELS: Record<
+  'RESERVADA' | 'CONFIRMADA' | 'CANCELADA' | 'EXPIRADA',
+  string
+> = {
+  RESERVADA: 'Reservada · Pendiente de pago',
+  CONFIRMADA: 'Confirmada · Pagada en ventanilla',
+  CANCELADA: 'Cancelada',
+  EXPIRADA: 'Expirada · Plazo vencido',
+}
+
+/**
+ * Commercial upward rounding to the immediate superior multiple of $0.05.
+ * Matches backend core/reservations.py calculate_ticket_price().
+ */
+export function calculateTicketPrice(
+  effectivePrice: string | number | null | undefined,
+  discountPercentage: string | number = 0,
+): number | null {
+  if (effectivePrice === null || effectivePrice === undefined || effectivePrice === '') {
+    return null
+  }
+  const base = typeof effectivePrice === 'number' ? effectivePrice : Number(effectivePrice)
+  const discount =
+    typeof discountPercentage === 'number' ? discountPercentage : Number(discountPercentage)
+  if (!Number.isFinite(base) || !Number.isFinite(discount)) {
+    return null
+  }
+  if (discount <= 0) {
+    return Math.round(base * 100) / 100
+  }
+  if (discount >= 100) {
+    return 0
+  }
+  const raw = (base * (100 - discount)) / 100
+  // Avoid floating point noise like 4.750000000000001 before ceiling
+  const steps = Math.ceil(Math.round((raw / 0.05) * 1e6) / 1e6)
+  return Math.round(steps * 5) / 100
+}
+
+export function validateHolderPhoneRequired(phone: string | null | undefined): string | null {
+  const cleaned = (phone ?? '').trim()
+  if (!cleaned) {
+    return 'El número de celular del titular es obligatorio (10 dígitos)'
+  }
+  if (!/^\d+$/.test(cleaned)) {
+    return 'El celular solo debe contener números'
+  }
+  if (cleaned.length !== 10) {
+    return 'El número de celular debe tener exactamente 10 dígitos'
+  }
+  return null
+}
+
+export function findDuplicateDocumentSeats(
+  passengers: Array<{
+    seat_number: number
+    document_type: string
+    document_number: string
+  }>,
+): number[] {
+  const seen = new Map<string, number>()
+  const duplicates = new Set<number>()
+  for (const pax of passengers) {
+    const num = pax.document_number.trim().toUpperCase()
+    if (!num) continue
+    const key = `${pax.document_type.trim().toUpperCase()}::${num}`
+    const firstSeat = seen.get(key)
+    if (firstSeat !== undefined) {
+      duplicates.add(firstSeat)
+      duplicates.add(pax.seat_number)
+    } else {
+      seen.set(key, pax.seat_number)
+    }
+  }
+  return Array.from(duplicates).sort((a, b) => a - b)
+}

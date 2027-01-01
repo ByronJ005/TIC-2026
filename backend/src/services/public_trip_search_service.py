@@ -179,6 +179,14 @@ class PublicTripSearchService:
         ref_now = as_utc(now) if now is not None else utc_now()
         assert ref_now is not None
 
+        # Free any overdue unpaid reservations on this trip before rendering the seat map
+        from src.services.reservation_service import ReservationService
+
+        ReservationService(self.db).expire_overdue_reservations(
+            trip_id=trip_id,
+            now=ref_now,
+        )
+
         trip = self.repo.get_trip_with_details(trip_id)
         if trip is None or not self._is_trip_publicly_eligible(trip, ref_now):
             raise HTTPException(

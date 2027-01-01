@@ -15,6 +15,7 @@ import type {
 import { useReservasStore } from '@/stores/reservas.store'
 
 vi.mock('@/services/api-client', () => ({
+  API_BASE_URL: 'http://localhost:8000/api/v1',
   apiClient: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   AUTH_TOKEN_KEY: 'auth_token',
   AUTH_USER_KEY: 'auth_user',
@@ -160,7 +161,8 @@ describe('ReservasView, router & components', () => {
 
     // Switch to Historial
     await wrapper.find('[data-test="reservas-tab-historial"]').trigger('click')
-    expect(wrapper.find('[data-test="historial-pending-tab"]').exists()).toBe(true)
+    await flushPromises()
+    expect(wrapper.find('[data-test="reservation-history-tab"]').exists()).toBe(true)
 
     // Switch to Cooperativas
     await wrapper.find('[data-test="reservas-tab-cooperativas"]').trigger('click')
@@ -248,7 +250,7 @@ describe('ReservasView, router & components', () => {
     expect(wrapperDirect.find('[data-test="detail-select-seats-btn"]').attributes('disabled')).toBeDefined()
   })
 
-  it('renders read-only seat map for 2 floors without seat selection and returns to Salidas', async () => {
+  it('renders interactive seat map for 2 floors with selection summary and returns to Salidas', async () => {
     mockedApiClient.mockImplementation(async (endpoint: string) => {
       if (endpoint === '/catalogo/localidades') {
         return { items: [{ id: 1, name: 'Loja' }, { id: 2, name: 'Cuenca' }], total: 2 }
@@ -266,11 +268,13 @@ describe('ReservasView, router & components', () => {
 
     expect(wrapper.findAll('[data-test="seat-floor-deck"]')).toHaveLength(2)
     expect(wrapper.findAll('[data-test="public-seat-cell"]')).toHaveLength(4)
-    expect(wrapper.find('[data-test="breadcrumb-step-3"]').attributes('aria-disabled')).toBe('true')
+    expect(wrapper.find('[data-test="no-seat-hold-notice"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="goto-occupants-btn"]').attributes('disabled')).toBeDefined()
 
-    // Clicking a seat cell does not select or advance to step 3
+    // Clicking an available seat selects it and enables step 3 CTA
     await wrapper.find('[data-test="public-seat-cell"]').trigger('click')
-    expect(store.bookingStep).toBe(2)
+    expect(store.selectedSeatNumbers).toEqual([1])
+    expect(wrapper.find('[data-test="goto-occupants-btn"]').attributes('disabled')).toBeUndefined()
 
     // Back to Salidas
     await wrapper.find('[data-test="back-to-salidas-btn"]').trigger('click')

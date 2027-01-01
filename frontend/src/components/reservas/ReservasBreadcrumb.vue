@@ -4,6 +4,7 @@ import type { BookingStep } from '@/stores/reservas.store'
 
 defineProps<{
   currentStep: BookingStep
+  canGoToStep2?: boolean
 }>()
 
 defineEmits<{
@@ -34,7 +35,24 @@ defineEmits<{
 
     <ChevronRight class="h-4 w-4 text-muted-foreground" aria-hidden="true" />
 
+    <button
+      v-if="currentStep === 3 || canGoToStep2"
+      type="button"
+      data-test="breadcrumb-step-2"
+      class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors cursor-pointer"
+      :class="
+        currentStep === 2
+          ? 'bg-primary text-primary-foreground font-semibold'
+          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+      "
+      :aria-current="currentStep === 2 ? 'step' : undefined"
+      @click="$emit('select-step', 2)"
+    >
+      <span class="tabular-nums">2.</span>
+      <span>Asientos</span>
+    </button>
     <span
+      v-else
       data-test="breadcrumb-step-2"
       class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1"
       :class="
@@ -52,9 +70,14 @@ defineEmits<{
 
     <span
       data-test="breadcrumb-step-3"
-      aria-disabled="true"
-      class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-muted-foreground/60 cursor-not-allowed"
-      title="Disponible en el módulo de Reservas"
+      :aria-current="currentStep === 3 ? 'step' : undefined"
+      :aria-disabled="currentStep < 3 ? 'true' : undefined"
+      class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1"
+      :class="
+        currentStep === 3
+          ? 'bg-primary text-primary-foreground font-semibold'
+          : 'text-muted-foreground/70'
+      "
     >
       <span class="tabular-nums">3.</span>
       <span>Ocupantes y confirmación</span>
