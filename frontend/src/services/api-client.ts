@@ -4,7 +4,7 @@ export interface ApiError {
   detail?: unknown
 }
 
-const API_BASE_URL =
+export const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
 
 export const AUTH_TOKEN_KEY = 'auth_token'
@@ -164,17 +164,23 @@ export async function apiClient<T>(
     } as ApiError
   }
 
-  // Handle 409 Conflict (e.g. COOPERATIVA_INACTIVA)
+  // Handle 409 Conflict (e.g. COOPERATIVA_INACTIVA, seat conflicts)
   if (response.status === 409) {
     let detail: unknown = null
     let code: string | null = null
-    let message = 'La cooperativa ha sido desactivada'
+    let message = 'Conflicto al procesar la solicitud'
     try {
-      const data = (await response.json()) as { detail?: { code?: string; message?: string } | string }
+      const data = (await response.json()) as {
+        detail?: { code?: string; message?: string; conflicting_seats?: number[] } | string
+      }
       detail = data.detail
-      if (typeof detail === 'object' && detail !== null && 'code' in detail) {
-        code = (detail as { code?: string }).code || null
-        message = (detail as { message?: string }).message || message
+      if (typeof detail === 'object' && detail !== null) {
+        if ('code' in detail) {
+          code = (detail as { code?: string }).code || null
+        }
+        if ('message' in detail && (detail as { message?: string }).message) {
+          message = (detail as { message?: string }).message as string
+        }
       } else if (typeof detail === 'string') {
         message = detail
       }

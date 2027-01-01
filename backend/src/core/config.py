@@ -36,5 +36,11 @@ class Settings(BaseSettings):
     # Periodic expiration of overdue pending trips (Submodule 08)
     TRIP_EXPIRATION_ENABLED: bool = False
 
+    # Reservations: rate limiting & automatic expiration (Submodule 10)
+    RESERVATION_RATE_LIMIT_MAX_ATTEMPTS: int = 5
+    RESERVATION_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    RESERVATION_EXPIRATION_ENABLED: bool = False
+    RESERVATION_EXPIRATION_INTERVAL_SECONDS: int = 60
+
 
 settings = Settings()

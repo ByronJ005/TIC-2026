@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import {
   computeSuggestedDateForFrequency,
   getEcuadorTodayIso,
+  MAX_SEATS_PER_RESERVATION,
   validateTripSearchParams,
 } from '@/lib/reservas-validators'
 import type { ApiError } from '@/services/api-client'
@@ -16,13 +17,22 @@ import {
   type PublicCooperativeItem,
   type PublicFrequencyItem,
   type PublicLocalityItem,
+  type PublicSeatStatus,
   type PublicTripDetailResponse,
   type PublicTripItem,
   type PublicTripSeatMapResponse,
 } from '@/services/catalogo.service'
+import {
+  createReservation,
+  getMyReservations,
+  getPublicTripFares,
+  type PublicTripFaresResponse,
+  type ReservationCreatePayload,
+  type ReservationItem,
+} from '@/services/reservas.service'
 
 export type ReservasTab = 'reservar' | 'historial' | 'cooperativas'
-export type BookingStep = 1 | 2
+export type BookingStep = 1 | 2 | 3
 
 export const useReservasStore = defineStore('reservas', () => {
   // Navigation state
@@ -61,11 +71,27 @@ export const useReservasStore = defineStore('reservas', () => {
   const detailError = ref<string | null>(null)
   const isDetailModalOpen = ref(false)
 
-  // Seat map view (RF-24)
+  // Seat map view & interactive selection (RF-24 & RF-25)
   const selectedTripForSeats = ref<PublicTripItem | null>(null)
   const seatMap = ref<PublicTripSeatMapResponse | null>(null)
   const isLoadingSeatMap = ref(false)
   const seatMapError = ref<string | null>(null)
+  const selectedSeatNumbers = ref<number[]>([])
+  const seatSelectionNotice = ref<string | null>(null)
+
+  // Occupants & confirmation (RF-25)
+  const tripFares = ref<PublicTripFaresResponse | null>(null)
+  const isLoadingTripFares = ref(false)
+  const tripFaresError = ref<string | null>(null)
+  const isSubmittingReservation = ref(false)
+  const reservationSubmitError = ref<string | null>(null)
+  const conflictingSeatNumbers = ref<number[]>([])
+  const lastCreatedReservation = ref<ReservationItem | null>(null)
+
+  // Reservation history (RF-26)
+  const myReservations = ref<ReservationItem[]>([])
+  const isLoadingHistory = ref(false)
+  const historyError = ref<string | null>(null)
 
   const availableCooperativesInResults = computed(() => {
     const map = new Map<number, { id: number; name: string; count: number }>()
@@ -92,6 +118,15 @@ export const useReservasStore = defineStore('reservas', () => {
       (trip) => trip.cooperativa_id === selectedCooperativeFilterId.value,
     )
   })
+
+  function recomputeSeatCounters() {
+    if (!seatMap.value) return
+    const seats = seatMap.value.seats
+    seatMap.value.available_seats = seats.filter((s) => s.status === 'DISPONIBLE').length
+    seatMap.value.reserved_seats = seats.filter((s) => s.status === 'RESERVADO').length
+    seatMap.value.sold_seats = seats.filter((s) => s.status === 'VENDIDO').length
+    seatMap.value.unavailable_seats = seats.filter((s) => s.status === 'BLOQUEADO').length
+  }
 
   async function loadCooperatives() {
     isLoadingCooperatives.value = true
@@ -200,6 +235,7 @@ export const useReservasStore = defineStore('reservas', () => {
     closeCooperativeFrequencies()
     activeTab.value = 'reservar'
     bookingStep.value = 1
+    lastCreatedReservation.value = null
     originId.value = frequency.origin_id
     destinationId.value = frequency.destination_id
     travelDate.value = suggestedDate
@@ -229,6 +265,20 @@ export const useReservasStore = defineStore('reservas', () => {
     detailError.value = null
   }
 
+  async function refreshCurrentSeatMap() {
+    if (!selectedTripForSeats.value) return
+    try {
+      const updated = await getPublicTripSeatMap(selectedTripForSeats.value.id)
+      seatMap.value = updated
+      const availableSet = new Set(
+        updated.seats.filter((s) => s.status === 'DISPONIBLE').map((s) => s.seat_number),
+      )
+      selectedSeatNumbers.value = selectedSeatNumbers.value.filter((n) => availableSet.has(n))
+    } catch {
+      // keep existing seat map if background refresh fails
+    }
+  }
+
   async function openTripSeatMap(trip: PublicTripItem) {
     if (trip.is_sold_out) return
     closeTripDetail()
@@ -236,6 +286,11 @@ export const useReservasStore = defineStore('reservas', () => {
     bookingStep.value = 2
     seatMap.value = null
     seatMapError.value = null
+    selectedSeatNumbers.value = []
+    seatSelectionNotice.value = null
+    lastCreatedReservation.value = null
+    reservationSubmitError.value = null
+    conflictingSeatNumbers.value = []
     isLoadingSeatMap.value = true
     try {
       seatMap.value = await getPublicTripSeatMap(trip.id)
@@ -248,9 +303,143 @@ export const useReservasStore = defineStore('reservas', () => {
     }
   }
 
+  function toggleSeatSelection(seatNumber: number) {
+    if (!seatMap.value) return
+    const target = seatMap.value.seats.find((s) => s.seat_number === seatNumber)
+    if (!target || target.status !== 'DISPONIBLE') return
+
+    seatSelectionNotice.value = null
+    const existingIdx = selectedSeatNumbers.value.indexOf(seatNumber)
+    if (existingIdx >= 0) {
+      selectedSeatNumbers.value = selectedSeatNumbers.value.filter((n) => n !== seatNumber)
+      return
+    }
+
+    if (selectedSeatNumbers.value.length >= MAX_SEATS_PER_RESERVATION) {
+      seatSelectionNotice.value = `Solo puedes seleccionar hasta ${MAX_SEATS_PER_RESERVATION} asientos por transacción. Si necesitas más, realiza una nueva reserva.`
+      return
+    }
+
+    selectedSeatNumbers.value = [...selectedSeatNumbers.value, seatNumber].sort((a, b) => a - b)
+  }
+
+  function applyLiveSeatUpdates(
+    updates: Array<{ seat_number: number; status: PublicSeatStatus }>,
+  ) {
+    if (!seatMap.value || updates.length === 0) return
+
+    const removedFromSelection: number[] = []
+    for (const upd of updates) {
+      const seat = seatMap.value.seats.find((s) => s.seat_number === upd.seat_number)
+      if (seat) {
+        seat.status = upd.status
+      }
+      if (upd.status !== 'DISPONIBLE' && selectedSeatNumbers.value.includes(upd.seat_number)) {
+        removedFromSelection.push(upd.seat_number)
+      }
+    }
+
+    recomputeSeatCounters()
+
+    if (removedFromSelection.length > 0) {
+      selectedSeatNumbers.value = selectedSeatNumbers.value.filter(
+        (n) => !removedFromSelection.includes(n),
+      )
+      seatSelectionNotice.value = `El/los asiento(s) ${removedFromSelection.join(', ')} dejaron de estar disponibles y fueron retirados de tu selección.`
+    }
+  }
+
+  async function goToOccupantsStep() {
+    if (!selectedTripForSeats.value || selectedSeatNumbers.value.length === 0) return
+    bookingStep.value = 3
+    lastCreatedReservation.value = null
+    reservationSubmitError.value = null
+    conflictingSeatNumbers.value = []
+    tripFaresError.value = null
+    isLoadingTripFares.value = true
+    try {
+      tripFares.value = await getPublicTripFares(selectedTripForSeats.value.id)
+    } catch (err: unknown) {
+      const apiErr = err as ApiError | undefined
+      tripFaresError.value =
+        apiErr?.message || 'No se pudieron cargar las tarifas disponibles para este turno'
+    } finally {
+      isLoadingTripFares.value = false
+    }
+  }
+
+  function backToSeatMap() {
+    bookingStep.value = 2
+    reservationSubmitError.value = null
+    conflictingSeatNumbers.value = []
+    lastCreatedReservation.value = null
+    void refreshCurrentSeatMap()
+  }
+
   function backToDepartures() {
     bookingStep.value = 1
     seatMapError.value = null
+    selectedSeatNumbers.value = []
+    seatSelectionNotice.value = null
+    lastCreatedReservation.value = null
+    reservationSubmitError.value = null
+    conflictingSeatNumbers.value = []
+  }
+
+  async function submitReservation(payload: ReservationCreatePayload): Promise<ReservationItem | null> {
+    isSubmittingReservation.value = true
+    reservationSubmitError.value = null
+    conflictingSeatNumbers.value = []
+    try {
+      const created = await createReservation(payload)
+      lastCreatedReservation.value = created
+      selectedSeatNumbers.value = []
+      // Immediately reflect newly reserved seats in local seat map
+      applyLiveSeatUpdates(
+        created.passengers.map((p) => ({
+          seat_number: p.seat_number,
+          status: 'RESERVADO' as PublicSeatStatus,
+        })),
+      )
+      return created
+    } catch (err: unknown) {
+      const apiErr = err as ApiError | undefined
+      reservationSubmitError.value =
+        apiErr?.message || 'No se pudo registrar la reserva. Intenta nuevamente.'
+      if (
+        apiErr?.status === 409 &&
+        apiErr.detail &&
+        typeof apiErr.detail === 'object' &&
+        'conflicting_seats' in apiErr.detail
+      ) {
+        const seats = (apiErr.detail as { conflicting_seats?: number[] }).conflicting_seats ?? []
+        conflictingSeatNumbers.value = seats
+        await refreshCurrentSeatMap()
+      }
+      return null
+    } finally {
+      isSubmittingReservation.value = false
+    }
+  }
+
+  async function loadMyReservations() {
+    isLoadingHistory.value = true
+    historyError.value = null
+    try {
+      const res = await getMyReservations()
+      myReservations.value = res.items
+    } catch (err: unknown) {
+      const apiErr = err as ApiError | undefined
+      historyError.value =
+        apiErr?.message || 'No se pudo cargar tu historial de reservas'
+    } finally {
+      isLoadingHistory.value = false
+    }
+  }
+
+  function goToHistoryTab() {
+    activeTab.value = 'historial'
+    void loadMyReservations()
   }
 
   return {
@@ -285,6 +474,18 @@ export const useReservasStore = defineStore('reservas', () => {
     seatMap,
     isLoadingSeatMap,
     seatMapError,
+    selectedSeatNumbers,
+    seatSelectionNotice,
+    tripFares,
+    isLoadingTripFares,
+    tripFaresError,
+    isSubmittingReservation,
+    reservationSubmitError,
+    conflictingSeatNumbers,
+    lastCreatedReservation,
+    myReservations,
+    isLoadingHistory,
+    historyError,
     loadCooperatives,
     openCooperativeFrequencies,
     closeCooperativeFrequencies,
@@ -295,6 +496,14 @@ export const useReservasStore = defineStore('reservas', () => {
     openTripDetail,
     closeTripDetail,
     openTripSeatMap,
+    refreshCurrentSeatMap,
+    toggleSeatSelection,
+    applyLiveSeatUpdates,
+    goToOccupantsStep,
+    backToSeatMap,
     backToDepartures,
+    submitReservation,
+    loadMyReservations,
+    goToHistoryTab,
   }
 })

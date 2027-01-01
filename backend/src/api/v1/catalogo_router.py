@@ -1,9 +1,11 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from src.core.dependencies import get_db
+from src.core.seat_events import seat_event_broker
 from src.schemas.public_catalog_schemas import (
     PublicCooperativeListResponse,
     PublicFrequencyListResponse,
@@ -12,8 +14,10 @@ from src.schemas.public_catalog_schemas import (
     PublicTripListResponse,
     PublicTripSeatMapResponse,
 )
+from src.schemas.reservation_schemas import PublicTripFaresResponse
 from src.services.public_catalog_service import PublicCatalogService
 from src.services.public_trip_search_service import PublicTripSearchService
+from src.services.reservation_service import ReservationService
 
 router = APIRouter(prefix="/catalogo", tags=["Catálogo Público de Turnos"])
 
@@ -26,6 +30,12 @@ def get_public_trip_search_service(
     db: Session = Depends(get_db),
 ) -> PublicTripSearchService:
     return PublicTripSearchService(db)
+
+
+def get_reservation_service(
+    db: Session = Depends(get_db),
+) -> ReservationService:
+    return ReservationService(db)
 
 
 @router.get(
@@ -109,3 +119,33 @@ def get_public_trip_seat_map(
     service: PublicTripSearchService = Depends(get_public_trip_search_service),
 ) -> PublicTripSeatMapResponse:
     return service.get_trip_seat_map(trip_id)
+
+
+@router.get(
+    "/turnos/{trip_id}/tarifas",
+    response_model=PublicTripFaresResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Consultar tarifas aplicables a un turno (regular, nacionales y descuentos activos de la cooperativa)",
+)
+def get_public_trip_fares(
+    trip_id: int,
+    service: ReservationService = Depends(get_reservation_service),
+) -> PublicTripFaresResponse:
+    return service.get_trip_fares(trip_id)
+
+
+@router.get(
+    "/turnos/{trip_id}/asientos/stream",
+    status_code=status.HTTP_200_OK,
+    summary="Suscripción SSE en tiempo real a cambios de estado de asientos del turno",
+)
+async def stream_public_trip_seat_updates(trip_id: int) -> StreamingResponse:
+    return StreamingResponse(
+        seat_event_broker.stream_trip_events(trip_id),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

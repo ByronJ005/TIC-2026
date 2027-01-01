@@ -15,6 +15,7 @@ from src.models.pricing import (
 )
 from src.models.bus import Bus, BusSeat, BusStatus, BusType
 from src.models.trip import Frequency, Trip, TripSeat
+from src.models.reservation import Reservation, ReservationPassenger
 
 __all__ = [
     "User",
@@ -42,4 +43,6 @@ __all__ = [
     "Frequency",
     "Trip",
     "TripSeat",
+    "Reservation",
+    "ReservationPassenger",
 ]
